@@ -1,0 +1,44 @@
+package lk.sricare;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+final class Wire {
+    private Wire() {}
+
+    record CheckoutRequest(UUID orderId, BigDecimal amount, String currency) {}
+    record Checkout(UUID providerPaymentId, String checkoutUrl) {}
+    record Callback(UUID eventId, UUID orderId, UUID providerPaymentId, String outcome,
+                    BigDecimal amount, String currency) {}
+    record Event(UUID eventId, String type, int version, Instant occurredAt, String customerId,
+                 Map<String, String> data) {}
+
+    static String signature(String key, long time, byte[] body) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.update((time + ".").getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(mac.doFinal(body));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static boolean valid(String key, long time, byte[] body, String provided, Instant now) {
+        long current = now.getEpochSecond();
+        return time >= current - 300 && time <= current + 300
+                && same(signature(key, time, body), provided);
+    }
+
+    static boolean same(String expected, String provided) {
+        return provided != null && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8));
+    }
+}

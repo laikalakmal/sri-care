@@ -1,0 +1,6 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f9f7;font-family:system-ui,sans-serif;color:#172e2a}
+.demo-header{background:#103d34;color:white}
+.demo-header nav{max-width:60rem;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem}
+.demo-header a{color:inherit;text-decoration:none}
+.demo-header a:first-child{font-size:1.3rem;font-weight:700}

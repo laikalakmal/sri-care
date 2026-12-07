@@ -1,0 +1,17 @@
+services:
+  billing:
+    environment:
+      SRI_DEMO: "true"
+  payment-mock:
+    ports: ["127.0.0.1:8091:8080"]
+  demo-gateway:
+    build: ./frontend
+    environment:
+      BILLING_URL: http://billing:8080
+      SRI_SHARED_SECRET: ${SRI_SHARED_SECRET:-local-callback-secret-change-outside-demo}
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+      PORTAL_URL: ${SRI_PORTAL_URL:-http://localhost:8080}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      billing: {condition: service_healthy}

@@ -1,0 +1,93 @@
+name: sri-care
+
+x-backend: &backend
+  build: ./backend
+  image: sri-care-backend:local
+  restart: on-failure
+  healthcheck:
+    test: [CMD, bash, -c, "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q '200'"]
+    interval: 5s
+    timeout: 3s
+    start_period: 25s
+    retries: 12
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SRI_DB_ADMIN_PASSWORD:-local-admin}
+      BILLING_PASSWORD: ${SRI_BILLING_DB_PASSWORD:-local-billing}
+      MOCK_PASSWORD: ${SRI_MOCK_DB_PASSWORD:-local-mock}
+      NOTIFICATIONS_PASSWORD: ${SRI_NOTIFICATIONS_DB_PASSWORD:-local-notifications}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/init-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, '127.0.0.1', -U, postgres]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  rabbitmq:
+    hostname: rabbitmq
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: sricare
+      RABBITMQ_DEFAULT_PASS: ${SRI_RABBIT_PASSWORD:-local-rabbit}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    ports: ["127.0.0.1:15672:15672"]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  billing:
+    <<: *backend
+    environment:
+      SRI_ROLE: billing
+      SRI_DEMO: ${SRI_DEMO:-false}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/billing
+      DATABASE_USER: billing
+      DATABASE_PASSWORD: ${SRI_BILLING_DB_PASSWORD:-local-billing}
+      SRI_JWKS_URL: ${SRI_JWKS_URL:-http://demo-gateway:8080/internal/jwks}
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+      SRI_PROVIDER_URL: http://payment-mock:8080
+      SRI_SHARED_SECRET: ${SRI_SHARED_SECRET:-local-callback-secret-change-outside-demo}
+      SRI_AMQP_URI: ${SRI_AMQP_URI:-amqp://sricare:local-rabbit@rabbitmq:5672}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  payment-mock:
+    <<: *backend
+    environment:
+      SRI_ROLE: mock
+      DATABASE_URL: jdbc:postgresql://postgres:5432/checkout
+      DATABASE_USER: checkout
+      DATABASE_PASSWORD: ${SRI_MOCK_DB_PASSWORD:-local-mock}
+      SRI_BILLING_URL: http://billing:8080
+      SRI_CHECKOUT_URL: ${SRI_CHECKOUT_URL:-http://localhost:8091}
+      SRI_PORTAL_URL: ${SRI_PORTAL_URL:-http://localhost:8080}
+      SRI_SHARED_SECRET: ${SRI_SHARED_SECRET:-local-callback-secret-change-outside-demo}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  notifications:
+    <<: *backend
+    environment:
+      SRI_ROLE: notifications
+      DATABASE_URL: jdbc:postgresql://postgres:5432/notifications
+      DATABASE_USER: notifications
+      DATABASE_PASSWORD: ${SRI_NOTIFICATIONS_DB_PASSWORD:-local-notifications}
+      SRI_AMQP_URI: ${SRI_AMQP_URI:-amqp://sricare:local-rabbit@rabbitmq:5672}
+      SRI_FAILED_CHANNEL: ${SRI_FAILED_CHANNEL:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+volumes:
+  postgres-data:
+  rabbit-data:

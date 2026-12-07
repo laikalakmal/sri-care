@@ -1,0 +1,17 @@
+.billing{max-width:60rem;margin:3rem auto;padding:0 1.25rem;color:#172e2a}
+.billing h1{font-size:clamp(1.9rem,5vw,3rem);margin:1rem 0 .35rem;letter-spacing:-.045em}
+.billing .muted{color:#50625e;margin-top:0}
+.billing a{color:#07594a;text-underline-offset:.2em}
+.billing .table-wrap{overflow-x:auto;margin-top:1.5rem;border:1px solid #ceddd8;border-radius:.7rem;background:white}
+.billing table{width:100%;border-collapse:collapse;min-width:29rem;text-align:left}
+.billing th,.billing td{padding:.85rem 1rem;border-bottom:1px solid #dce7e3}
+.billing th{font-size:.85rem;background:#eaf3ef}
+.billing tr:last-child td{border-bottom:0}
+.billing .bill-status{display:inline-block;background:#fff0d9;color:#674714;border-radius:1rem;padding:.2rem .7rem;font-size:.85rem;font-weight:650}
+.billing .bill-status[data-status="PAID"],.billing .bill-status[data-status="SUCCEEDED"]{background:#e0f5ea;color:#075341}
+.billing .bill-card{margin-top:1rem;background:white;border:1px solid #ceddd8;border-radius:.7rem;padding:1.5rem;max-width:28rem}
+.billing .money{font-size:2rem;font-weight:650;margin:0 0 .5rem}
+.billing dl{display:grid;grid-template-columns:7rem 1fr;gap:.5rem}
+.billing dd{margin:0}
+.billing button{font:inherit;padding:.7rem 1.15rem;border:0;border-radius:.4rem;background:#07594a;color:white;cursor:pointer}
+.billing button:disabled{opacity:.65;cursor:wait}

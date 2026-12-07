@@ -1,0 +1,157 @@
+# Sri-Care teammate implementation plan
+
+- **Assignment** · CSC 4222 Service Oriented Computing, Assignment 4
+- **Your part** · Accounts, Telco Services, API Gateway, and the React app shell
+- **First milestone** · Sign in as a shared demo customer and open a seeded bill through the gateway
+
+## What you’ll deliver
+
+An existing Sri Tel subscriber can register without staff assistance, sign in, recover or change their password, and activate or deactivate a service such as international roaming. The React portal provides one authenticated entry point for those features and Laika’s billing pages. Service changes use a mocked vendor REST API and produce events that Laika’s notification worker can deliver.
+
+| You own | Laika owns | You verify together |
+|---|---|---|
+| Accounts and mock verification SMS, Telco Services and provisioning mock, API Gateway and React shell | Billing and Payments, mock card checkout, notification worker, billing screens, and the root Docker Compose setup | One sign-in and bill lookup through the gateway, successful service-event delivery, and a clean startup |
+| Conceptual diagram, security considerations, chat design, ESB-led SOA alternative, and your narration | Implementation diagram, integration-pattern rationale, modular-monolith alternative, and billing/notifications narration | Final architecture rationale, solution PDF, source archive, and narrated screencast |
+
+The project uses Spring Boot, Spring Security, Spring Cloud Gateway, React, PostgreSQL with Flyway, RabbitMQ, and Docker Compose. Agree on compatible versions together before generating modules. Use the shared PostgreSQL instance with service-owned schemas and database users. Proposed paths are `services/accounts`, `services/telco`, `gateway`, `mocks/provisioning`, and the shared frontend. The verification SMS mock can be a small adapter and isolated demo inbox inside Accounts.
+
+## Agree on these handoffs first
+
+Review the defaults below with Laika in Week 1. Record the agreed values in both plans or in a common contract file. The [Billing, Payments, and Notifications plan](billing-payments-notifications-plan.md) has the companion billing endpoints and event definitions.
+
+| Handoff | Agreement to confirm | What you give Laika |
+|---|---|---|
+| **Identity** | Use a signed JWT with the immutable `customerId` in its `sub` claim. Proposed issuer `urn:sri-care:accounts`, audience `sri-care-api`, and RS256 signing. Agree on how to load verification keys, such as Accounts exposing an internal JWKS endpoint at `/internal/jwks`. Validate signature, expiry, issuer, and audience at the gateway and in each protected service. | Claim names and values, Compose JWKS address or local public-key setup, and a test-token generator or working demo login. Test keys and tokens use synthetic fixtures. |
+| **Customer fixtures** | Choose two stable, login-capable customer IDs. Use a third, unregistered subscriber to show self-service registration without consuming a customer that has seeded bills. Suggested IDs are `CUST-001`, `CUST-002`, and `CUST-003`. | Fixture IDs, synthetic subscriber details, and a repeatable way to obtain the demo credentials. |
+| **Gateway routes** | Keep collection and nested routes under `/api/auth`, `/api/bills`, `/api/payments`, and `/api/services`. Preserve the path unless both owners agree on a rewrite. Keep provider callbacks, mocks’ internal APIs, and demo controls on the internal Compose network. | Routing table, gateway base URL, and a sample authenticated request through the gateway. |
+| **React** | You own layout, login state, routing, and a shared authenticated request helper. Mount the billing feature at `/bills`, including details and the checkout return page. Agree on how the helper sends credentials and handles `401` so login can resume the original route. | Helper interface, mount point, and a sample protected page. Laika can build the billing pages against sample responses before integration. |
+| **RabbitMQ** | Publish to durable topic exchange `sri-care.events` with routing key `telco.service-status-changed.v1`. Keep the same event ID when retrying. Laika owns the notification queue and its bindings. | One sample activation event and one simulated service issue or disconnection event. |
+| **Compose** | Agree on service names, internal ports, health endpoints, DB schemas and variables, and RabbitMQ connection variables. Publish only the ports needed for the demo. | Dockerfiles, startup order and health details, environment variable names with placeholder examples, and migration instructions. Laika applies root Compose changes. |
+
+[Spring Security JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html)
+
+### Account API
+
+| Request | Behaviour |
+|---|---|
+| `POST /api/auth/register/start` | Accept a phone number, normalize it, and create a registration challenge when the subscriber is eligible. Return a generic `202` response with an opaque request reference. |
+| `POST /api/auth/register/complete` | Check the request reference, verification code, and new password. Consume the code and create the account in one transaction. Keep the original subscriber’s customer ID. |
+| `POST /api/auth/login` | Verify the password, then establish an authenticated session. Use a generic error for invalid credentials. |
+| `GET /api/auth/me` | Return the signed-in customer’s ID and basic display details. The React shell uses it to restore login state. |
+| `POST /api/auth/password/reset/start` | Return a generic `202` response and issue a reset challenge through the registered SMS channel for eligible accounts. |
+| `POST /api/auth/password/reset/complete` | Verify and consume the reset challenge, update the password hash, and return the user to sign-in. |
+| `POST /api/auth/password/change` | Require authentication and the current password before updating the password. |
+| `POST /api/auth/logout` | End the browser session and return the shell to sign-in. |
+
+**Browser handoff to decide in Week 1.** A proposed same-origin setup keeps the demo session in an HttpOnly, SameSite=Lax cookie scoped to `/api`. Use HTTPS and the Secure flag in deployment. Give the shared request helper a CSRF token for state-changing browser requests. At the gateway, validate the browser credential and forward the verified JWT as a bearer token, so Billing and Telco use the same authorization contract as other clients. Clear the cookie on sign-out and use a short access-token lifetime. Include the checkout return in the Week 2 routing test so Laika can rely on the login persisting across navigation. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+For registration and reset, use short-lived, one-time challenges with a purpose, attempt limit, and resend limit. Generate codes with a cryptographically secure random generator and store a keyed digest. Use generic initiation responses for eligible and ineligible numbers. Deliver the code through the isolated demo inbox, with account codes and passwords excluded from ordinary logs and API responses. Use Spring Security’s password encoder for stored credentials. [OWASP password recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+### Telco and provisioning API
+
+| Request | Behaviour |
+|---|---|
+| `GET /api/services` | Return the available demo services and the signed-in customer’s confirmed status. Use international roaming for the complete flow. |
+| `PUT /api/services/{serviceId}` | Accept the desired state, for example `{"active":true}`. Use the caller's verified customer ID and return the confirmed result or a recoverable pending status. |
+| `GET /internal/subscribers/{customerId}/services/{serviceId}` | Provisioning mock returns the vendor-side state. Telco uses it to reconcile an uncertain operation. |
+| `PUT /internal/subscribers/{customerId}/services/{serviceId}` | Provisioning mock accepts the desired state and an operation ID. Repeating the same operation ID returns the same outcome. |
+
+Keep one pending operation per customer and service. Send the same operation ID when retrying after a timeout. Persist the confirmed state and pending event in a single Telco transaction once provisioning succeeds. Publish the event asynchronously with the same event ID across retries. During an uncertain operation, show a pending state and allow a retry or status check using the same operation. A confirmed no-op produces no additional status-change event. Use an adapter to keep the vendor response format out of the customer API.
+
+### Event example for Laika
+
+Publish on `sri-care.events` using `telco.service-status-changed.v1` after a confirmed service change.
+
+```json
+{
+  "eventId": "11111111-1111-4111-8111-111111111111",
+  "type": "ServiceStatusChanged",
+  "version": 1,
+  "occurredAt": "2026-12-07T04:00:00Z",
+  "customerId": "CUST-001",
+  "data": {
+    "serviceId": "international-roaming",
+    "status": "ACTIVATED"
+  }
+}
+```
+
+Use `DEACTIVATED` for the reverse flow. Use a fixture with `SERVICE_ISSUE` or `DISCONNECTION_SCHEDULED` to demonstrate that those alerts travel through the shared notification path. Keep account verification codes on their own sender so monthly alerts and verification can be tested independently.
+
+## Six-week implementation checklist
+
+Check a task once its verification passes. Record the test output or demo evidence in the progress log. If a handoff is pending, continue with the shared fixture and write down the owner and outstanding check. Adjust the pace to the group’s actual deadline.
+
+### Week 1 · Contracts and module setup
+
+- [ ] **TEAM-01 · Agree on the handoffs.** Confirm identity claims, the two billing customer IDs and separate registration fixture, routes, event shape, and browser session approach. **Verify** Laika can use the public key or demo login and identify the same IDs and routes. Pairs with Laika’s **SET-01**.
+- [ ] **TEAM-02 · Scaffold the backend modules and frontend shell.** Make Accounts, Gateway, Telco, and the provisioning mock start independently. Add readiness checks, environment placeholders, and the initial React navigation. **Verify** each app starts from the documented command and the shell renders the intended routes.
+- [ ] **TEAM-03 · Hand off startup details.** Provide Dockerfiles and agree on Compose service names and ports with Laika. Document any health check or migration order. **Verify** both members can connect a module to the shared database on their own machines.
+
+### Week 2 · First login and bill lookup
+
+- [ ] **ACC-01 · Seed subscribers and existing accounts.** Migrate the subscriber and account data, enforcing unique phone numbers and one account per subscriber. Seed the two sign-in customers and the unregistered subscriber. **Verify** the agreed customer IDs match Laika’s bill fixtures.
+- [ ] **ACC-02 · Implement login and identity.** Add password verification, signed tokens, login state, and logout. Provide the local verification key or JWKS route. **Verify** a valid token identifies the expected subject, and expired tokens and tokens for another audience are rejected.
+- [ ] **GW-01 · Configure gateway forwarding.** Set the route prefixes for Accounts, Billing, Payments, and Telco. Preserve intended paths and validate credentials on protected routes. **Verify** the bills collection and nested paths reach Billing, unauthorized requests return `401`, and the internal payment callback and provisioning endpoints stay private.
+- [ ] **UI-01 · Connect the shell.** Build login, protected routes, logout, and the authenticated request helper. Mount Laika’s screens under `/bills` when available. **Verify** a signed-in demo user can open a seeded bill through the gateway, reload the bill page, and navigate back from a mock checkout route. Pairs with Laika’s **BIL-04**.
+
+### Week 3 · Registration and password flows
+
+- [ ] **ACC-03 · Build registration challenges and the demo sender.** Check the subscriber registry and deliver codes to the mock inbox. Use expiry, resend and attempt limits, and a challenge purpose. **Verify** a valid existing subscriber can get a code and the initiation response has the same shape for an ineligible number.
+- [ ] **ACC-04 · Complete registration.** Accept the valid code and password, then atomically consume the challenge and create the account. Connect the registration pages. **Verify** the new account signs in with its original customer ID, and a reused code or concurrent duplicate submission cannot create a second account.
+- [ ] **ACC-05 · Implement password recovery and change.** Add the reset pages and signed-in password change form. Require the current password for a signed-in change and a verified challenge for recovery. Define the effect on the current session and token lifetime. **Verify** the old password fails after each update, the new one works, and a consumed or expired reset code is rejected.
+
+### Week 4 · Telco action and event delivery
+
+- [ ] **TEL-01 · Build the provisioning mock and Telco adapter.** Seed roaming state per customer. Support read, desired-state update, and repeat operations with the same ID. Add demo scenarios for failure and timeout. **Verify** repeated updates with one operation ID produce one change.
+- [ ] **TEL-02 · Build the Telco API and state handling.** Own state by customer ID and service ID. Reserve one pending operation at a time and call the provider outside the database transaction. Confirm or reconcile the operation before showing the final state. **Verify** a timeout shows pending or a recoverable error, a later retry resolves correctly, and the second customer’s state is independent.
+- [ ] **TEL-03 · Connect the service management screen.** Show the current state and offer activate or deactivate. Show pending, success, and recoverable errors. **Verify** roaming can be activated, refreshed, and deactivated through the gateway.
+- [ ] **TEL-04 · Publish service events.** Store a pending event with the confirmed state, then publish in the background to the agreed exchange. Mark each event published after broker confirmation and routing checks, and reuse the ID on retries. Add a fixture for a service issue or disconnection warning. **Verify** Laika’s worker accepts both the activation and the fixture event. Pairs with Laika’s **INT-02**.
+
+### Week 5 · Full system integration
+
+- [ ] **TEAM-04 · Bring up all services with Laika.** Run the shared Compose setup from a fresh checkout and check that service settings, seeded data, and browser credentials agree. **Verify** both members can run sign-in, bill lookup, mock checkout, service activation, and notifications using the same instructions.
+- [ ] **TEAM-05 · Exercise the acceptance scenarios.** Record the expected and observed outcomes below. Cover security-sensitive state changes with repeatable checks. **Verify** account recovery and provisioning continue to behave predictably across a restart and the shared worker receives the expected Telco event.
+- [ ] **TEAM-06 · Rehearse the complete demo.** Run Laika’s bill and notification demo using the README. Have Laika run registration and roaming. **Verify** both members can drive the demo and know which logs or screens to inspect when a dependency is unavailable.
+
+### Week 6 · Report, screencast, and submission
+
+- [ ] **REP-01 · Draw the conceptual architecture.** Show web and future iOS/Android clients, a common gateway, business capabilities, external provider boundaries, persistence, and asynchronous notifications. Add the proposed customer-care chat path. **Verify** the concepts match Laika’s implementation diagram and the brief.
+- [ ] **REP-02 · Write the ESB-led SOA alternative.** Sketch an ESB between the portal and services. Explain where it would route requests, orchestrate steps, or translate provider formats. Explain the trade-offs for Sri-Care’s two REST providers and the independently scaling alert worker. **Verify** the report includes this alternative, Laika’s modular-monolith alternative, and a joint rationale for the chosen architecture.
+- [ ] **REP-03 · Write the security considerations.** Cover subscriber verification, password recovery, secure password storage, token validation, ownership checks, browser session protection, and secrets and logs. Incorporate Laika’s payment and callback controls. **Verify** every described control can be demonstrated or is identified as a deployment recommendation.
+- [ ] **REP-04 · Describe the proposed chat design.** Document customer and agent roles, an authenticated WebSocket route through the gateway, authorization per conversation, stored messages, timestamps, and reconnect with history. Explain origin checks, encrypted transport, session expiry, and handling multiple instances if needed. Chat implementation is optional under the brief. **Verify** the design shows how a conversation can resume after a disconnect. [OWASP WebSocket security guidance](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)
+- [ ] **REP-05 · Record and combine the deliverables.** Narrate about four minutes. Show the architecture, register using the demo SMS inbox, sign in, and activate or deactivate roaming. Combine your segment with Laika’s. **Verify** both contributors speak, the complete video is under ten minutes, the PDF has both index numbers, and the compressed source contains runnable instructions and synthetic fixtures. Check the email and VLE submission routes in the brief together.
+
+## Acceptance scenarios
+
+| ID | Exercise | Expected outcome |
+|---|---|---|
+| T01 | Register the seeded but unregistered subscriber using the delivered code. | One account is created under its existing customer ID and can sign in. |
+| T02 | Try an unknown number, an expired code, and a replayed code. | Initiation uses the generic response. Expired and replayed codes are rejected. |
+| T03 | Recover a password using the SMS inbox. | The new password can sign in, the old password is rejected, and the code is consumed. |
+| T04 | Change a password from an authenticated account. | Correct current credentials allow the change. Wrong credentials are rejected. |
+| T05 | Open the billing page through the gateway and revisit it via the checkout return route. | Billing sees the same customer ID. The gateway rejects a missing or invalid credential on a protected request. |
+| T06 | Set roaming active, repeat the desired state, then deactivate. | The UI matches the confirmed vendor state. The repeated no-op creates no extra event. |
+| T07 | Delay or stop the provisioning mock during activation. | The UI shows a recoverable pending or error state. A retry uses the same operation ID and reconciles the final state. |
+| T08 | Switch to the second demo customer. | Service state is scoped to that customer. The billing handoff preserves the second customer’s identity too. |
+| T09 | Publish activation and simulated service issue or disconnection events. | Laika’s worker accepts the agreed envelope and records delivery outcomes. |
+| T10 | Start from a fresh checkout and load the shared demo. | Accounts, gateway, billing, provisioning, and notifications work together using the documented startup commands. |
+| T11 | Submit a state-changing browser request with the session cookie and a missing or invalid CSRF token. | The gateway rejects the request and preserves the stored account, billing, or service state. |
+
+## Lecture and brief references for your report
+
+| Source | Where to use it |
+|---|---|
+| Assignment brief, sections 4–6 | Source bundle, solution PDF, narrated screencast, shared mobile and web logic, self-registration, and the optional chat implementation with a documented design. |
+| Lecture 03, slides 22–24 and 28–32 | Three-tier conceptual architecture and SOA. |
+| Lecture 04, slides 24–25, and Lecture 06, slides 6–12 and 34 | Vendor adapter and comparison with ESB-led integration. |
+| Lecture 07, slides 23–26 and 30–41 | Gateway, synchronous REST, asynchronous messaging, and partial failures. |
+| Lecture 08, slides 6–14 | Service events, eventual consistency, and reliable handoff to the broker. |
+
+## Progress log
+
+| Date | Status | Evidence or next action |
+|---|---|---|
+| 7 Dec 2026 | Plan ready. Shared contract pending agreement. | Start with **TEAM-01** and exchange the identity, fixture, routing, and event examples with Laika. Then scaffold the modules and complete the shared sign-in and bill lookup. |
+
+In each working session, check off verified tasks, record the relevant test or demo result, and name the next task. Flag any change to a customer ID, route, token claim, or event field in both plans before integrating it.
