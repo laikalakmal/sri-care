@@ -2,6 +2,20 @@
 
 Sri-Care is a service-oriented customer self-care prototype for CSC 4222. The billing slice includes bill history, simulated card checkout, monthly billing events, and background delivery to simulated email, SMS, and push channels.
 
+## Run the Phase 1 service scaffold
+
+Run this from the repository root.
+
+```sh
+docker compose -f compose.yaml -f compose.phase1.yaml up --build -d --wait accounts telco provisioning-mock gateway
+```
+
+Open the portal at `http://localhost:8081` and navigate to Account, Services, and Billing. Each page can also be opened directly. Check readiness at `/actuator/health/readiness` and run `docker compose -f compose.yaml -f compose.phase1.yaml ps -a`. The four application containers should be healthy, and `phase1-db-init` should have exited successfully. Accounts, Telco, and the provisioning mock listen on port 8080 on the Compose network and wait for PostgreSQL and Flyway before becoming ready.
+
+The targeted command starts the Phase 1 apps and their database dependencies. The standalone billing demo below is still available on port 8080. The Phase 1 gateway gains account and billing API routing in Phase 2. See the [Phase 1 contract baseline](docs/accounts-telco-gateway-plan.md#phase-1-baseline-for-review) for the identity and event handoffs.
+
+To build the four Java modules outside Docker, run `mvn -B -f services/pom.xml verify` with Java 21 and Maven 3.9.
+
 ## Run the billing demo
 
 Use Docker with Compose v2 and access to Docker Hub, Maven Central, and npm for the first build. Run these from the repository root.

@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BillHistory, BillDetails, PaymentReturn } from "./billing/BillingPages.jsx";
+import PortalShell from "./portal/PortalShell.jsx";
 import "./shell.css";
 
 async function request(path, options) {
@@ -21,7 +22,9 @@ const id = path.match(/^\/bills\/([\da-f-]{36})$/i)?.[1];
 const view = path === "/bills/return" ? <PaymentReturn request={request} paymentId={new URLSearchParams(location.search).get("paymentId")}/>
   : id ? <BillDetails request={request} billId={id}/> : <BillHistory request={request}/>;
 
-createRoot(document.getElementById("root")).render(<>
-  <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
-  <main>{view}</main>
-</>);
+createRoot(document.getElementById("root")).render(
+  import.meta.env.VITE_SRI_PORTAL === "phase1" ? <PortalShell path={path}/> : <>
+    <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
+    <main>{view}</main>
+  </>,
+);
