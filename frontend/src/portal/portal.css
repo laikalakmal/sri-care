@@ -1,0 +1,35 @@
+.portal-shell {
+  max-width: 60rem;
+  margin: 2rem auto;
+  padding: 0 1.25rem;
+}
+
+.portal-header nav {
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.portal-header nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.portal-account form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+}
+
+.portal-account input,
+.portal-account button {
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+}
+
+.portal-account button {
+  width: fit-content;
+  background: #103d34;
+  color: white;
+  border: 0;
+  border-radius: 0.25rem;
+}

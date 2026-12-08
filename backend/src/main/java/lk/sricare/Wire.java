@@ -11,6 +11,9 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 final class Wire {
+    static final String BILL_ISSUED_KEY = "billing.bill-issued.v1";
+    static final String TELCO_STATUS_KEY = "telco.service-status-changed.v1";
+
     private Wire() {}
 
     record CheckoutRequest(UUID orderId, BigDecimal amount, String currency) {}

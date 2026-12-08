@@ -13,11 +13,37 @@ An existing Sri Tel subscriber can register without staff assistance, sign in, r
 | Accounts and mock verification SMS, Telco Services and provisioning mock, API Gateway and React shell | Billing and Payments, mock card checkout, notification worker, billing screens, and the root Docker Compose setup | One sign-in and bill lookup through the gateway, successful service-event delivery, and a clean startup |
 | Conceptual diagram, security considerations, chat design, ESB-led SOA alternative, and your narration | Implementation diagram, integration-pattern rationale, modular-monolith alternative, and billing/notifications narration | Final architecture rationale, solution PDF, source archive, and narrated screencast |
 
-The project uses Spring Boot, Spring Security, Spring Cloud Gateway, React, PostgreSQL with Flyway, RabbitMQ, and Docker Compose. Agree on compatible versions together before generating modules. Use the shared PostgreSQL instance with service-owned schemas and database users. Proposed paths are `services/accounts`, `services/telco`, `gateway`, `mocks/provisioning`, and the shared frontend. The verification SMS mock can be a small adapter and isolated demo inbox inside Accounts.
+The Phase 1 Maven modules are `services/accounts`, `services/telco`, `services/gateway`, and `services/provisioning-mock`. The portal shares the existing React project. The verification SMS mock can be a small adapter and isolated demo inbox inside Accounts.
 
 ## Agree on these handoffs first
 
-Review the defaults below with Laika in Week 1. Record the agreed values in both plans or in a common contract file. The [Billing, Payments, and Notifications plan](billing-payments-notifications-plan.md) has the companion billing endpoints and event definitions.
+### Phase 1 baseline for review
+
+The Compose scaffold starts Accounts, Telco, the provisioning mock, and Gateway as separate Java 21 applications. The new Maven reactor pins Spring Boot 4.0.10 and Spring Cloud 2025.1.5. Billing's independent build integrates over HTTP and RabbitMQ. [Spring release compatibility](https://spring.io/blog/2026/11/20/spring-cloud-2025-1-5-has-been-released/)
+
+Use the following baseline for Phase 2 after both contributors confirm it.
+
+| Boundary | Contract |
+|---|---|
+| Identity | Accounts signs RS256 JWTs with the immutable customer ID in `sub`, issuer `urn:sri-care:accounts`, and audience `sri-care-api`. Use an internal JWKS at `http://accounts:8080/internal/jwks`. Gateway, Billing, and Telco validate signature, issuer, audience, expiry, and subject before using a token. |
+| Browser session | Accounts owns the server-side session. The same-origin portal uses an opaque `HttpOnly; SameSite=Lax` session cookie under `/api`, with `Secure` over HTTPS. The Gateway checks the session through an internal Accounts endpoint and forwards a short-lived signed access token. Logout invalidates the session and clears the cookie. |
+| CSRF | The portal fetches a CSRF token from `GET /api/auth/csrf` and sends it in `X-CSRF-Token` on browser writes, including login. The Gateway checks it against the server-issued token for the browser's pre-login context or authenticated session. Replace the pre-login token when a session is established. The bootstrap response is same-origin and uses `Cache-Control: no-store`. |
+| Fixtures | `CUST-001` and `CUST-002` are existing accounts aligned with Billing's data. `CUST-003` is an eligible, unregistered subscriber. The Phase 1 migrations establish the database boundaries. Accounts seeds the synthetic identities in Phase 2. |
+| Routing | Preserve `/api/auth` for Accounts, `/api/bills` and `/api/payments` for Billing, and `/api/services` for Telco, including nested routes. Use `401` for missing or expired authentication, `403` for a rejected CSRF check, and a safe JSON `message` on business errors. Keep provider callbacks, JWKS, and provisioning endpoints internal. |
+| React | The shell and the billing components share the same frontend. Keep `request(path, options?)` returning parsed JSON or throwing an error. Preserve the bill and payment return paths and query parameters across sign-in. Phase 1 serves the Account, Services, and Billing landing pages. |
+| Events | Publish `ServiceStatusChanged` v1 on `sri-care.events` with routing key `telco.service-status-changed.v1`. Use the envelope below and retain the event ID across retries. The existing notification worker owns the queue and bindings. |
+| Persistence | Accounts, Telco, and the provisioning mock each own a database and login on the shared PostgreSQL instance. The Phase 1 database initializer supports a fresh or existing volume. Each service applies its own Flyway migrations before reporting ready. |
+
+The milestone for the first integrated run is a successful Accounts sign-in as `CUST-001` followed by a seeded bill lookup through the shared Gateway. The Phase 1 overlay serves the portal shell and health endpoint. The Phase 2 overlay enables account and protected API routing.
+
+### Phase 2 implementation notes
+
+- Accounts stores the digest of each opaque browser session ID and its CSRF token in PostgreSQL. A successful login consumes the pre-login session and issues a new session and CSRF token. Logout revokes the session. Accounts issues an RS256 access token for a verified session when the Gateway calls the private resolution endpoint.
+- The Gateway validates tokens before forwarding their bearer identity to Billing or Telco. Browser cookies and CSRF headers stay out of business-service requests. The Telco route uses the same protection and currently reaches the service scaffold.
+- The integrated mock checkout uses the portal origin. Gateway publishes only its hosted checkout route. Checkout-session creation and the payment callback use the private service network. The standalone billing demonstration uses its own gateway and provider port.
+- The demo uses one Accounts instance with a startup-generated signing key and a unique key ID. The configured session cookie is secure by default and the loopback overlay explicitly permits HTTP. A shared deployment would use HTTPS, a managed signing key with rotation, and private service credentials.
+
+Use the original checklist below to review the baseline with Laika in Week 1. The [Billing, Payments, and Notifications plan](billing-payments-notifications-plan.md) has the companion billing endpoints and event definitions.
 
 | Handoff | Agreement to confirm | What you give Laika |
 |---|---|---|
@@ -90,16 +116,16 @@ Check a task once its verification passes. Record the test output or demo eviden
 
 ### Week 2 · First login and bill lookup
 
-- [ ] **ACC-01 · Seed subscribers and existing accounts.** Migrate the subscriber and account data, enforcing unique phone numbers and one account per subscriber. Seed the two sign-in customers and the unregistered subscriber. **Verify** the agreed customer IDs match Laika’s bill fixtures.
-- [ ] **ACC-02 · Implement login and identity.** Add password verification, signed tokens, login state, and logout. Provide the local verification key or JWKS route. **Verify** a valid token identifies the expected subject, and expired tokens and tokens for another audience are rejected.
-- [ ] **GW-01 · Configure gateway forwarding.** Set the route prefixes for Accounts, Billing, Payments, and Telco. Preserve intended paths and validate credentials on protected routes. **Verify** the bills collection and nested paths reach Billing, unauthorized requests return `401`, and the internal payment callback and provisioning endpoints stay private.
-- [ ] **UI-01 · Connect the shell.** Build login, protected routes, logout, and the authenticated request helper. Mount Laika’s screens under `/bills` when available. **Verify** a signed-in demo user can open a seeded bill through the gateway, reload the bill page, and navigate back from a mock checkout route. Pairs with Laika’s **BIL-04**.
+- [x] **ACC-01 · Seed subscribers and existing accounts.** Migrate the subscriber and account data, enforcing unique phone numbers and one account per subscriber. Seed the two sign-in customers and the unregistered subscriber. **Verify** the agreed customer IDs match Laika’s bill fixtures.
+- [x] **ACC-02 · Implement login and identity.** Add password verification, signed tokens, login state, and logout. Provide the local verification key or JWKS route. **Verify** a valid token identifies the expected subject, and expired tokens and tokens for another audience are rejected.
+- [x] **GW-01 · Configure gateway forwarding.** Set the route prefixes for Accounts, Billing, Payments, and Telco. Preserve intended paths and validate credentials on protected routes. **Verify** the bills collection and nested paths reach Billing, unauthorized requests return `401`, and the internal payment callback and provisioning endpoints stay private.
+- [x] **UI-01 · Connect the shell.** Build login, protected routes, logout, and the authenticated request helper. Mount Laika’s screens under `/bills` when available. **Verify** a signed-in demo user can open a seeded bill through the gateway, reload the bill page, and navigate back from a mock checkout route. Pairs with Laika’s **BIL-04**.
 
 ### Week 3 · Registration and password flows
 
-- [ ] **ACC-03 · Build registration challenges and the demo sender.** Check the subscriber registry and deliver codes to the mock inbox. Use expiry, resend and attempt limits, and a challenge purpose. **Verify** a valid existing subscriber can get a code and the initiation response has the same shape for an ineligible number.
-- [ ] **ACC-04 · Complete registration.** Accept the valid code and password, then atomically consume the challenge and create the account. Connect the registration pages. **Verify** the new account signs in with its original customer ID, and a reused code or concurrent duplicate submission cannot create a second account.
-- [ ] **ACC-05 · Implement password recovery and change.** Add the reset pages and signed-in password change form. Require the current password for a signed-in change and a verified challenge for recovery. Define the effect on the current session and token lifetime. **Verify** the old password fails after each update, the new one works, and a consumed or expired reset code is rejected.
+- [x] **ACC-03 · Build registration challenges and the demo sender.** Check the subscriber registry and deliver codes to the mock inbox. Use expiry, resend and attempt limits, and a challenge purpose. **Verify** a valid existing subscriber can get a code and the initiation response has the same shape for an ineligible number.
+- [x] **ACC-04 · Complete registration.** Accept the valid code and password, then atomically consume the challenge and create the account. Connect the registration pages. **Verify** the new account signs in with its original customer ID, and a reused code or concurrent duplicate submission cannot create a second account.
+- [x] **ACC-05 · Implement password recovery and change.** Add the reset pages and signed-in password change form. Require the current password for a signed-in change and a verified challenge for recovery. Define the effect on the current session and token lifetime. **Verify** the old password fails after each update, the new one works, and a consumed or expired reset code is rejected.
 
 ### Week 4 · Telco action and event delivery
 
@@ -153,5 +179,8 @@ Check a task once its verification passes. Record the test output or demo eviden
 | Date | Status | Evidence or next action |
 |---|---|---|
 | 7 Dec 2026 | Plan ready. Shared contract pending agreement. | Start with **TEAM-01** and exchange the identity, fixture, routing, and event examples with Laika. Then scaffold the modules and complete the shared sign-in and bill lookup. |
+| 8 Dec 2026 | Phase 1 scaffold verified locally. Contract review with Laika is pending. | Maven and both frontend builds passed. All four services became healthy on a fresh Compose run and on a rebuild with the existing database volume. Verified the three Flyway migrations, database role isolation, Chrome navigation, and the standalone billing smoke test. |
+| 8 Dec 2026 | Phase 2 sign-in and Billing handoff verified locally. | Gateway token tests and the Phase 2 smoke check passed. In Chrome, `CUST-001` signed in, reloaded a seeded bill, approved the mock checkout, returned to a paid bill, and signed out. |
+| 8 Dec 2026 | Phase 3 account self-service verified locally. | Chrome registration, recovery, and password changes passed. The Phase 3 smoke check covered duplicate submissions, code isolation, the attempt limit, and session revocation. An expired code was rejected, and the Phase 2 billing smoke check still passed. |
 
 In each working session, check off verified tasks, record the relevant test or demo result, and name the next task. Flag any change to a customer ID, route, token claim, or event field in both plans before integrating it.

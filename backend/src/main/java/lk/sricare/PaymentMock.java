@@ -71,7 +71,8 @@ class PaymentMock {
                 <button name="outcome" value="CANCELLED">Cancel</button>
                 </form>
                 """ : "<p>Outcome recorded. <a href=\"" + HtmlUtils.htmlEscape(returnUrl(session)) + "\">Return to Sri-Care</a></p>";
-        return ResponseEntity.ok().header("Referrer-Policy", "no-referrer")
+        // A same-origin form submission needs its Origin for the checkout check below.
+        return ResponseEntity.ok().header("Referrer-Policy", "same-origin")
                 .header("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; style-src 'unsafe-inline'")
                 .cacheControl(CacheControl.noStore()).body("""
                 <!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width">

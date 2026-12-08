@@ -1,27 +1,35 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { BillHistory, BillDetails, PaymentReturn } from "./billing/BillingPages.jsx";
+import BillingRoute from "./billing/BillingRoute.jsx";
+import PortalShell from "./portal/PortalShell.jsx";
+import ConnectedPortal from "./portal/ConnectedPortal.jsx";
+import { billingRequest, requestJson, signInUrl } from "./portal/portalApi.js";
 import "./shell.css";
 
-async function request(path, options) {
-  const response = await fetch(path, options);
-  if (response.status === 401) {
-    window.location.assign("/demo/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
+async function demoRequest(path, options) {
+  try {
+    return await requestJson(path, options);
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    window.location.assign(signInUrl("/demo/login"));
     throw new Error("Please sign in to continue.");
   }
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message ?? `Request failed (${response.status}).`);
-  }
-  return response.json();
 }
 
-const path = window.location.pathname;
-const id = path.match(/^\/bills\/([\da-f-]{36})$/i)?.[1];
-const view = path === "/bills/return" ? <PaymentReturn request={request} paymentId={new URLSearchParams(location.search).get("paymentId")}/>
-  : id ? <BillDetails request={request} billId={id}/> : <BillHistory request={request}/>;
+function portalView(path, search) {
+  switch (import.meta.env.VITE_SRI_PORTAL) {
+    case "phase2":
+      return <ConnectedPortal path={path} billing={
+        <BillingRoute path={path} search={search} request={billingRequest} />
+      } />;
+    case "phase1":
+      return <PortalShell path={path} />;
+    default:
+      return <>
+        <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
+        <main><BillingRoute path={path} search={search} request={demoRequest} /></main>
+      </>;
+  }
+}
 
-createRoot(document.getElementById("root")).render(<>
-  <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
-  <main>{view}</main>
-</>);
+createRoot(document.getElementById("root")).render(portalView(location.pathname, location.search));

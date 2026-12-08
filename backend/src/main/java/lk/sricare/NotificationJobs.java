@@ -14,13 +14,13 @@ final class NotificationJobs {
         }
         Map<String, String> data = event.data();
         return switch (routingKey) {
-            case "billing.bill-issued.v1" -> {
+            case Wire.BILL_ISSUED_KEY -> {
                 if (!"BillIssued".equals(event.type()) || !data.keySet().containsAll(Set.of("billId", "billingPeriod", "dueDate"))) {
                     throw new IllegalArgumentException("Invalid billing event");
                 }
                 yield "Your bill for " + data.get("billingPeriod") + " is due on " + data.get("dueDate");
             }
-            case "telco.service-status-changed.v1" -> {
+            case Wire.TELCO_STATUS_KEY -> {
                 String status = data.get("status");
                 if (!"ServiceStatusChanged".equals(event.type()) || data.get("serviceId") == null || status == null
                         || !List.of("ACTIVATED", "DEACTIVATED", "SERVICE_ISSUE", "DISCONNECTION_SCHEDULED").contains(status)) {

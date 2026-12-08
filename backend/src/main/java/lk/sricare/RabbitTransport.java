@@ -33,8 +33,8 @@ class RabbitTransport {
         channel.queueDeclare(DEAD, true, false, false, null);
         channel.queueDeclare(QUEUE, true, false, false,
                 Map.of("x-dead-letter-exchange", "", "x-dead-letter-routing-key", DEAD));
-        channel.queueBind(QUEUE, EXCHANGE, Billing.EVENT_KEY);
-        channel.queueBind(QUEUE, EXCHANGE, "telco.service-status-changed.v1");
+        channel.queueBind(QUEUE, EXCHANGE, Wire.BILL_ISSUED_KEY);
+        channel.queueBind(QUEUE, EXCHANGE, Wire.TELCO_STATUS_KEY);
     }
 
     void publish(Channel channel, String key, String body) throws Exception {
