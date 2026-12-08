@@ -2,6 +2,32 @@
 
 Sri-Care is a service-oriented customer self-care prototype for CSC 4222. The billing slice includes bill history, simulated card checkout, monthly billing events, and background delivery to simulated email, SMS, and push channels.
 
+## Run the Phase 2 integrated portal
+
+Run this from the repository root.
+
+```sh
+docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml up --build -d --wait
+```
+
+Open `http://localhost:8081`. Sign in from Account or Billing as `CUST-001` with the synthetic password `SriCareDemo-2026`. The demo also seeds `CUST-002` with the same demo password and reserves `CUST-003` for the registration phase. The demo seed is applied once to each account on a fresh database. The Phase 2 overlay is for loopback use and enables local demo credentials and HTTP cookies.
+
+Open an unpaid bill, choose **Pay bill**, and select an outcome on the hosted mock checkout. Gateway exposes the mock's browser checkout route under `/checkout/{id}`. The mock itself, the callback, and Accounts JWKS stay on the internal network. The browser returns to the same origin and reads the confirmed result using the existing billing page. Open Account to sign out.
+
+```sh
+python3 scripts/smoke-phase2.py
+```
+
+The smoke check needs a seeded unpaid bill for `CUST-001` and uses cancellation to leave the bill unpaid. If you used a custom portal URL or demo password when initializing the stack, set the same `SRI_PHASE2_PORTAL_URL` or `SRI_DEMO_PASSWORD` for the smoke check. Use the Phase 2 overlay by itself with the base and Phase 1 files when running this check.
+
+## Try Phase 3 account self-service
+
+Use the same integrated Compose command above. From sign-in, choose **Create an account** and enter the synthetic number `+94000000003`. Open the demo SMS inbox on that page, enter its code, and choose a password. Sign in as `CUST-003`. From **Account**, you can change your password. From sign-in, use **Forgot your password?** to repeat verification for password recovery.
+
+Verification codes expire after five minutes. A phone number and purpose allow up to three sends per 15-minute window and five guesses per code. Resending after the 30-second cooldown replaces the previous code. A password change or reset revokes all browser sessions. Previously issued service tokens expire within 30 seconds.
+
+The SMS inbox serves only the browser session that requested the code and is enabled by the local demo profile. It simulates delivery using synthetic subscriber data. Use `python3 scripts/smoke-phase3.py` against a fresh isolated demo volume because it registers `CUST-003` and updates its password.
+
 ## Run the Phase 1 service scaffold
 
 Run this from the repository root.
@@ -12,7 +38,7 @@ docker compose -f compose.yaml -f compose.phase1.yaml up --build -d --wait accou
 
 Open the portal at `http://localhost:8081` and navigate to Account, Services, and Billing. Each page can also be opened directly. Check readiness at `/actuator/health/readiness` and run `docker compose -f compose.yaml -f compose.phase1.yaml ps -a`. The four application containers should be healthy, and `phase1-db-init` should have exited successfully. Accounts, Telco, and the provisioning mock listen on port 8080 on the Compose network and wait for PostgreSQL and Flyway before becoming ready.
 
-The targeted command starts the Phase 1 apps and their database dependencies. The standalone billing demo below is still available on port 8080. The Phase 1 gateway gains account and billing API routing in Phase 2. See the [Phase 1 contract baseline](docs/accounts-telco-gateway-plan.md#phase-1-baseline-for-review) for the identity and event handoffs.
+The targeted command starts the Phase 1 apps and their database dependencies. Add the Phase 2 overlay to enable real sign-in and billing API routing. See the [contract baseline](docs/accounts-telco-gateway-plan.md#phase-1-baseline-for-review) for the identity and event handoffs.
 
 To build the four Java modules outside Docker, run `mvn -B -f services/pom.xml verify` with Java 21 and Maven 3.9.
 

@@ -17,7 +17,8 @@ COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/index.html ./
 COPY frontend/src ./src
-RUN VITE_SRI_PORTAL=phase1 npm run build
+ARG SRI_PORTAL=phase1
+RUN VITE_SRI_PORTAL="$SRI_PORTAL" npm run build
 
 FROM service AS gateway
 COPY --from=portal-build /app/dist /app/portal

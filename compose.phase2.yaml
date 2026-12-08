@@ -1,0 +1,40 @@
+services:
+  accounts:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SRI_AUTH_ENABLED: "true"
+      SRI_GATEWAY_SECRET: ${SRI_GATEWAY_SECRET:-phase2-local-gateway-key}
+      SRI_DEMO_PASSWORD: ${SRI_DEMO_PASSWORD:-SriCareDemo-2026}
+      SRI_CHALLENGE_KEY: ${SRI_CHALLENGE_KEY:-local-sri-care-demo-verification-key}
+      SRI_SESSION_SECURE_COOKIE: "false"
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+
+  billing:
+    environment:
+      SRI_DEMO: "true"
+      SRI_JWKS_URL: http://accounts:8080/internal/jwks
+
+  payment-mock:
+    environment:
+      SRI_CHECKOUT_URL: ${SRI_PHASE2_PORTAL_URL:-http://localhost:8081}
+      SRI_PORTAL_URL: ${SRI_PHASE2_PORTAL_URL:-http://localhost:8081}
+
+  gateway:
+    build:
+      args:
+        SRI_PORTAL: phase2
+    environment:
+      SRI_AUTH_ENABLED: "true"
+      SRI_ACCOUNTS_URL: http://accounts:8080
+      SRI_BILLING_URL: http://billing:8080
+      SRI_TELCO_URL: http://telco:8080
+      SRI_CHECKOUT_SERVICE_URL: http://payment-mock:8080
+      SRI_GATEWAY_SECRET: ${SRI_GATEWAY_SECRET:-phase2-local-gateway-key}
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+    depends_on:
+      accounts: {condition: service_healthy}
+      billing: {condition: service_healthy}
+      payment-mock: {condition: service_healthy}
+      telco: {condition: service_healthy}

@@ -7,25 +7,28 @@ const sections = [
   { path: "/bills", title: "Billing", detail: "Billing will open here once the shared gateway is connected." },
 ];
 
-export default function PortalShell({ path }) {
-  const section = sections.find((item) => item.path === path);
+export default function PortalShell({ path, children }) {
+  const sectionPath = path.startsWith("/bills/") ? "/bills" : path;
+  const section = sections.find((item) => item.path === sectionPath);
 
   useEffect(() => {
-    document.title = section ? `${section.title} | Sri-Care` : "Sri-Care";
-  }, [section]);
+    document.title = path === "/login" ? "Sign in | Sri-Care" : section ? `${section.title} | Sri-Care` : "Sri-Care";
+  }, [path, section]);
 
   return <>
     <header className="demo-header portal-header">
       <nav aria-label="Main navigation">
         <a href="/" aria-current={path === "/" ? "page" : undefined}>Sri-Care</a>
         {sections.map(({ path: destination, title }) => (
-          <a key={destination} href={destination} aria-current={path === destination ? "page" : undefined}>{title}</a>
+          <a key={destination} href={destination} aria-current={sectionPath === destination ? "page" : undefined}>{title}</a>
         ))}
       </nav>
     </header>
     <main className="portal-shell">
-      <h1>{section?.title ?? "Sri-Care self-service"}</h1>
-      {section ? <p>{section.detail}</p> : <p>Choose Account, Services, or Billing to view the portal sections.</p>}
+      {children ?? <>
+        <h1>{section?.title ?? "Sri-Care self-service"}</h1>
+        {section ? <p>{section.detail}</p> : <p>Choose Account, Services, or Billing to view the portal sections.</p>}
+      </>}
     </main>
   </>;
 }

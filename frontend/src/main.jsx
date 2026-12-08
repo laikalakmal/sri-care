@@ -2,6 +2,8 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { BillHistory, BillDetails, PaymentReturn } from "./billing/BillingPages.jsx";
 import PortalShell from "./portal/PortalShell.jsx";
+import ConnectedPortal from "./portal/ConnectedPortal.jsx";
+import { billingRequest } from "./portal/portalApi.js";
 import "./shell.css";
 
 async function request(path, options) {
@@ -18,13 +20,19 @@ async function request(path, options) {
 }
 
 const path = window.location.pathname;
-const id = path.match(/^\/bills\/([\da-f-]{36})$/i)?.[1];
-const view = path === "/bills/return" ? <PaymentReturn request={request} paymentId={new URLSearchParams(location.search).get("paymentId")}/>
-  : id ? <BillDetails request={request} billId={id}/> : <BillHistory request={request}/>;
+
+function billingView(send) {
+  if (path === "/bills/return") {
+    return <PaymentReturn request={send} paymentId={new URLSearchParams(location.search).get("paymentId")} />;
+  }
+  const id = path.match(/^\/bills\/([\da-f-]{36})$/i)?.[1];
+  return id ? <BillDetails request={send} billId={id} /> : <BillHistory request={send} />;
+}
 
 createRoot(document.getElementById("root")).render(
-  import.meta.env.VITE_SRI_PORTAL === "phase1" ? <PortalShell path={path}/> : <>
-    <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
-    <main>{view}</main>
-  </>,
+  import.meta.env.VITE_SRI_PORTAL === "phase2" ? <ConnectedPortal path={path} billing={billingView(billingRequest)} /> :
+    import.meta.env.VITE_SRI_PORTAL === "phase1" ? <PortalShell path={path} /> : <>
+      <header className="demo-header"><nav><a href="/bills">Sri-Care</a><a href="/demo/login">Demo account</a></nav></header>
+      <main>{billingView(request)}</main>
+    </>,
 );
