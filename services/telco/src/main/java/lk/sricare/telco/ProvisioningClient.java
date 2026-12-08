@@ -1,0 +1,38 @@
+package lk.sricare.telco;
+
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+@Component
+class ProvisioningClient {
+    private final RestClient rest;
+    private final String key;
+
+    ProvisioningClient(@Value("${sri.provisioning-url:http://provisioning-mock:8080}") String url,
+                       @Value("${sri.provisioning-key}") String key) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(1200);
+        factory.setReadTimeout(2000);
+        this.rest = RestClient.builder().baseUrl(url).requestFactory(factory).build();
+        if (key.isBlank()) throw new IllegalArgumentException("SRI_PROVISIONING_KEY must be configured");
+        this.key = key;
+    }
+
+    boolean apply(String customerId, String serviceId, UUID operationId, boolean active) {
+        try {
+            var confirmed = rest.put().uri("/internal/subscribers/{customer}/services/{service}", customerId, serviceId)
+                    .header("X-Sri-Provisioning-Key", key)
+                    .body(new Change(operationId, active)).retrieve().body(Change.class);
+            return confirmed != null && operationId.equals(confirmed.operationId()) && active == confirmed.active();
+        } catch (RestClientException unavailable) {
+            return false;
+        }
+    }
+
+    private record Change(UUID operationId, boolean active) {}
+}

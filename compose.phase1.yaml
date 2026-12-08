@@ -51,6 +51,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/telco
       SPRING_DATASOURCE_USERNAME: telco
       SPRING_DATASOURCE_PASSWORD: ${SRI_TELCO_DB_PASSWORD:-local-telco}
+      SRI_JWKS_URL: http://accounts:8080/internal/jwks
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+      SRI_PROVISIONING_URL: http://provisioning-mock:8080
+      SRI_PROVISIONING_KEY: ${SRI_PROVISIONING_KEY:-local-provisioning-key}
+      SRI_AMQP_URI: ${SRI_AMQP_URI:-amqp://sricare:local-rabbit@rabbitmq:5672}
     depends_on: *phase1-database
 
   provisioning-mock:
@@ -62,6 +68,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/provisioning
       SPRING_DATASOURCE_USERNAME: provisioning
       SPRING_DATASOURCE_PASSWORD: ${SRI_PROVISIONING_DB_PASSWORD:-local-provisioning}
+      SRI_PROVISIONING_KEY: ${SRI_PROVISIONING_KEY:-local-provisioning-key}
     depends_on: *phase1-database
 
   gateway:

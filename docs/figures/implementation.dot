@@ -1,0 +1,33 @@
+digraph SriCare {
+  graph [bgcolor="transparent", rankdir=TB, nodesep=0.30, ranksep=0.54, pad=0.16]
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", color="#166052", fillcolor="#EAF5F0", margin="0.16,0.11"]
+  edge [fontname="DejaVu Sans", fontsize=10, color="#52786F", fontcolor="#2C4640"]
+  react [label="React portal"]
+  gateway [label="Spring Cloud Gateway", fillcolor="#CDE9DD"]
+  account [label="Accounts\nSessions and SMS fixture"]
+  billing [label="Billing and Payments\nBilling outbox"]
+  telco [label="Telco\nService outbox"]
+  pay [label="Card checkout mock", fillcolor="#F5F4E9", color="#887954"]
+  provision [label="Provisioning REST mock", fillcolor="#F5F4E9", color="#887954"]
+  rabbit [label="RabbitMQ\nsri-care.events", fillcolor="#CDE9DD"]
+  worker [label="Notification worker\nEmail, SMS, and push simulation"]
+  db [label="PostgreSQL\nEach service owns its database", shape=cylinder, fillcolor="#F3F4F4"]
+  react -> gateway [label="HTTP and browser session"]
+  {rank=same; account; pay; billing; telco}
+  account -> pay -> billing -> telco [style=invis, weight=40]
+  gateway -> account [label="Session check"]
+  gateway -> billing
+  gateway -> telco
+  gateway -> pay [label="Hosted checkout"]
+  billing -> pay [dir=both, xlabel="Session / callback", constraint=false]
+  telco -> provision [label="REST"]
+  billing -> rabbit [label="Bill issued"]
+  telco -> rabbit [label="Service changed"]
+  rabbit -> worker [label="Notification queue"]
+  account -> db [style=dashed]
+  billing -> db [style=dashed]
+  telco -> db [style=dashed]
+  pay -> db [style=dashed]
+  provision -> db [style=dashed]
+  worker -> db [style=dashed]
+}

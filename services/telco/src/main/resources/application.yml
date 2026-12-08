@@ -14,3 +14,10 @@ management:
       group:
         readiness:
           include: readinessState,db
+
+
+sri:
+  jwks-url: ${SRI_JWKS_URL:http://accounts:8080/internal/jwks}
+  provisioning-url: ${SRI_PROVISIONING_URL:http://provisioning-mock:8080}
+  provisioning-key: ${SRI_PROVISIONING_KEY}
+  amqp-uri: ${SRI_AMQP_URI:amqp://sricare:local-rabbit@rabbitmq:5672}

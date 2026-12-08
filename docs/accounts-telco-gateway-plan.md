@@ -39,7 +39,7 @@ The milestone for the first integrated run is a successful Accounts sign-in as `
 ### Phase 2 implementation notes
 
 - Accounts stores the digest of each opaque browser session ID and its CSRF token in PostgreSQL. A successful login consumes the pre-login session and issues a new session and CSRF token. Logout revokes the session. Accounts issues an RS256 access token for a verified session when the Gateway calls the private resolution endpoint.
-- The Gateway validates tokens before forwarding their bearer identity to Billing or Telco. Browser cookies and CSRF headers stay out of business-service requests. The Telco route uses the same protection and currently reaches the service scaffold.
+- The Gateway validates tokens before forwarding their bearer identity to Billing or Telco. Browser cookies and CSRF headers stay out of business-service requests. The Telco route uses the same protection and serves the roaming API.
 - The integrated mock checkout uses the portal origin. Gateway publishes only its hosted checkout route. Checkout-session creation and the payment callback use the private service network. The standalone billing demonstration uses its own gateway and provider port.
 - The demo uses one Accounts instance with a startup-generated signing key and a unique key ID. The configured session cookie is secure by default and the loopback overlay explicitly permits HTTP. A shared deployment would use HTTPS, a managed signing key with rotation, and private service credentials.
 
@@ -182,5 +182,7 @@ Check a task once its verification passes. Record the test output or demo eviden
 | 8 Dec 2026 | Phase 1 scaffold verified locally. Contract review with Laika is pending. | Maven and both frontend builds passed. All four services became healthy on a fresh Compose run and on a rebuild with the existing database volume. Verified the three Flyway migrations, database role isolation, Chrome navigation, and the standalone billing smoke test. |
 | 8 Dec 2026 | Phase 2 sign-in and Billing handoff verified locally. | Gateway token tests and the Phase 2 smoke check passed. In Chrome, `CUST-001` signed in, reloaded a seeded bill, approved the mock checkout, returned to a paid bill, and signed out. |
 | 8 Dec 2026 | Phase 3 account self-service verified locally. | Chrome registration, recovery, and password changes passed. The Phase 3 smoke check covered duplicate submissions, code isolation, the attempt limit, and session revocation. An expired code was rejected, and the Phase 2 billing smoke check still passed. |
+
+| 8 Dec 2026 | Telco implementation and combined materials prepared. | The new service sources compiled against the locally cached Java libraries. Two provisioning HTTP tests passed. The live checks are pending because Docker socket access is blocked in this session and the pinned Maven parent is absent from the cache. See the README for the integrated checks and the combined screencast. |
 
 In each working session, check off verified tasks, record the relevant test or demo result, and name the next task. Flag any change to a customer ID, route, token claim, or event field in both plans before integrating it.

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import BillingRoute from "./billing/BillingRoute.jsx";
 import PortalShell from "./portal/PortalShell.jsx";
 import ConnectedPortal from "./portal/ConnectedPortal.jsx";
-import { billingRequest, requestJson, signInUrl } from "./portal/portalApi.js";
+import { customerRequest, requestJson, signInUrl } from "./portal/portalApi.js";
 import "./shell.css";
 
 async function demoRequest(path, options) {
@@ -20,7 +20,7 @@ function portalView(path, search) {
   switch (import.meta.env.VITE_SRI_PORTAL) {
     case "phase2":
       return <ConnectedPortal path={path} billing={
-        <BillingRoute path={path} search={search} request={billingRequest} />
+        <BillingRoute path={path} search={search} request={customerRequest} />
       } />;
     case "phase1":
       return <PortalShell path={path} />;

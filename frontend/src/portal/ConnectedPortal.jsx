@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import PortalShell from "./PortalShell.jsx";
+import ServiceManagement from "./ServiceManagement.jsx";
 import { ChangePassword, VerificationForm } from "./AccountForms.jsx";
 import { portalRequest, postJson, signInDestination, signInUrl } from "./portalApi.js";
 
@@ -101,6 +102,7 @@ export default function ConnectedPortal({ path, billing }) {
   else if (login) content = <SignIn />;
   else if (verification) content = <VerificationForm registration={path === "/register"} />;
   else if (billingPage) content = billing;
+  else if (path === "/services") content = <ServiceManagement />;
   else if (path === "/account") content = <Account customerId={session.customer.customerId} />;
 
   return <PortalShell path={path}>{content}</PortalShell>;

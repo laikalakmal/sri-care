@@ -46,7 +46,7 @@ export function signInDestination() {
   return url.origin === location.origin && portalPath.test(url.pathname) ? url.pathname + url.search : "/bills";
 }
 
-export async function billingRequest(path, options) {
+export async function customerRequest(path, options) {
   try {
     return await portalRequest(path, options);
   } catch (error) {
