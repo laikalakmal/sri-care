@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
@@ -13,7 +14,6 @@ import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -24,35 +24,24 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import reactor.netty.http.client.HttpClient;
 
 @Component
 @ConditionalOnProperty(name = "sri.auth-enabled", havingValue = "true")
 class CustomerGatewayFilter implements GatewayFilter {
     private static final String SESSION_COOKIE = "sri_session";
     private static final String CSRF = "X-CSRF-Token";
-    private final WebClient accounts;
+    private final AccountSessionClient sessions;
     private final NimbusReactiveJwtDecoder decoder;
-    private final String secret;
 
-    record ResolveSession(String sessionId, boolean requireCsrf, String csrfToken) {}
-    record AccessToken(String accessToken) {}
-
-    CustomerGatewayFilter(@Value("${sri.accounts-url}") String accountsUrl,
-                          @Value("${sri.gateway-secret}") String secret,
+    CustomerGatewayFilter(AccountSessionClient sessions,
+                          @Qualifier("accountsWebClient") WebClient accounts,
+                          @Value("${sri.accounts-url}") String accountsUrl,
                           @Value("${sri.issuer:urn:sri-care:accounts}") String issuer,
                           @Value("${sri.audience:sri-care-api}") String audience) {
-        if (secret.isBlank()) {
-            throw new IllegalArgumentException("SRI_GATEWAY_SECRET must be configured");
-        }
-        this.secret = secret;
-        var client = PortalRoutes.withServiceDns(HttpClient.create()).responseTimeout(Duration.ofSeconds(3));
-        accounts = WebClient.builder().baseUrl(accountsUrl)
-                .clientConnector(new ReactorClientHttpConnector(client)).build();
+        this.sessions = sessions;
         decoder = NimbusReactiveJwtDecoder.withJwkSetUri(accountsUrl + "/internal/jwks").webClient(accounts).build();
         decoder.setJwtValidator(claims(issuer, audience));
     }
@@ -70,8 +59,10 @@ class CustomerGatewayFilter implements GatewayFilter {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         var request = exchange.getRequest();
         var session = request.getCookies().getFirst(SESSION_COOKIE);
+        var method = request.getMethod();
+        boolean write = !HttpMethod.GET.equals(method) && !HttpMethod.HEAD.equals(method);
         var token = Optional.ofNullable(session).map(HttpCookie::getValue)
-                .map(id -> resolve(id, request.getMethod(), request.getHeaders().getFirst(CSRF)))
+                .map(id -> sessions.resolve(id, write, request.getHeaders().getFirst(CSRF)))
                 .orElseGet(() -> bearer(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION)));
         return token.flatMap(value -> decoder.decode(value).timeout(Duration.ofSeconds(4)))
                 .onErrorMap(JwtException.class,
@@ -81,28 +72,9 @@ class CustomerGatewayFilter implements GatewayFilter {
                 .flatMap(jwt -> chain.filter(exchange.mutate().request(request.mutate().headers(headers -> {
                     headers.remove(HttpHeaders.COOKIE);
                     headers.remove(CSRF);
-                    headers.remove(PortalRoutes.GATEWAY_KEY);
+                    headers.remove(AccountSessionClient.GATEWAY_KEY);
                     headers.setBearerAuth(jwt.getTokenValue());
                 }).build()).build()));
-    }
-
-    private Mono<String> resolve(String sessionId, HttpMethod method, String csrfToken) {
-        boolean write = !HttpMethod.GET.equals(method) && !HttpMethod.HEAD.equals(method);
-        return accounts.post().uri("/internal/session/resolve").header(PortalRoutes.GATEWAY_KEY, secret)
-                .bodyValue(new ResolveSession(sessionId, write, csrfToken)).exchangeToMono(response -> {
-                    if (response.statusCode().is2xxSuccessful()) {
-                        return response.bodyToMono(AccessToken.class).flatMap(value -> Mono.justOrEmpty(value.accessToken()))
-                                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY)));
-                    }
-                    var status = response.statusCode().value();
-                    return Mono.error(switch (status) {
-                        case 401 -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in.");
-                        case 403 -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid CSRF token.");
-                        default -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Accounts could not validate the session.");
-                    });
-                }).timeout(Duration.ofSeconds(4))
-                .onErrorMap(WebClientRequestException.class,
-                        failure -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Accounts is unavailable."));
     }
 
     private Mono<String> bearer(String header) {

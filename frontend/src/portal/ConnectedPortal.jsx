@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import PortalShell from "./PortalShell.jsx";
 import { ChangePassword, VerificationForm } from "./AccountForms.jsx";
-import { portalRequest, signInDestination, signInUrl } from "./portalApi.js";
+import { portalRequest, postJson, signInDestination, signInUrl } from "./portalApi.js";
 
 function SignIn() {
   const [pending, setPending] = useState(false);
@@ -13,11 +13,7 @@ function SignIn() {
     setPending(true);
     setError("");
     try {
-      await portalRequest("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(credentials),
-      });
+      await postJson("/api/auth/login", credentials);
       window.location.replace(signInDestination());
     } catch (failure) {
       setError(failure.message);

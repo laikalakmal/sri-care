@@ -29,6 +29,21 @@ class CustomerAccounts {
     }
 
     record Account(String customerId, String passwordHash, long credentialVersion) {}
+    record VerificationTarget(String customerId, Long credentialVersion) {}
+
+    Optional<VerificationTarget> verificationTarget(String phone) {
+        return database.sql("""
+                select s.customer_id, a.credential_version from subscriber s
+                left join customer_account a on a.customer_id = s.customer_id where s.phone_number = ?
+                """).param(phone).query(VerificationTarget.class).optional();
+    }
+
+    boolean register(String customerId, String passwordHash) {
+        return database.sql("""
+                insert into customer_account(customer_id, password_hash) values (?, ?)
+                on conflict (customer_id) do nothing
+                """).params(customerId, passwordHash).update() == 1;
+    }
 
     Optional<Account> verify(String identifier, String password) {
         if (identifier == null || identifier.isBlank() || identifier.length() > 64 || password == null

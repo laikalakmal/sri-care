@@ -5,7 +5,7 @@ export class PortalRequestError extends Error {
   }
 }
 
-async function send(path, options) {
+export async function requestJson(path, options) {
   const response = await fetch(path, { ...options, credentials: "same-origin" });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
@@ -16,17 +16,25 @@ async function send(path, options) {
 
 export async function portalRequest(path, options = {}) {
   if (!options.method || options.method === "GET" || options.method === "HEAD") {
-    return send(path, options);
+    return requestJson(path, options);
   }
 
-  const { csrfToken } = await send("/api/auth/csrf");
+  const { csrfToken } = await requestJson("/api/auth/csrf");
   const headers = new Headers(options.headers);
   headers.set("X-CSRF-Token", csrfToken);
-  return send(path, { ...options, headers });
+  return requestJson(path, { ...options, headers });
 }
 
-export function signInUrl() {
-  return "/login?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+export function postJson(path, values) {
+  return portalRequest(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+}
+
+export function signInUrl(loginPath = "/login") {
+  return loginPath + "?next=" + encodeURIComponent(window.location.pathname + window.location.search);
 }
 
 export function signInDestination() {

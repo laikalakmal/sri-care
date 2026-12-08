@@ -1,33 +1,19 @@
 package lk.sricare.gateway;
 
-import java.time.Duration;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.cloud.gateway.config.HttpClientCustomizer;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import reactor.netty.http.client.HttpClient;
+
+import static lk.sricare.gateway.AccountSessionClient.GATEWAY_KEY;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "sri.auth-enabled", havingValue = "true")
 class PortalRoutes {
-    static final String GATEWAY_KEY = "X-Sri-Gateway-Key";
-
-    @Bean
-    HttpClientCustomizer backendDns() {
-        return PortalRoutes::withServiceDns;
-    }
-
-    static HttpClient withServiceDns(HttpClient client) {
-        // Compose can assign a different address when a backend container is recreated.
-        return client.resolver(resolver -> resolver.cacheMaxTimeToLive(Duration.ofSeconds(5)));
-    }
-
     @Bean
     RouteLocator customerRoutes(RouteLocatorBuilder builder, CustomerGatewayFilter customer,
                                @Value("${sri.accounts-url}") String accounts,

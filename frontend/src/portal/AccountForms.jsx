@@ -1,13 +1,5 @@
 import React, { useState } from "react";
-import { portalRequest } from "./portalApi.js";
-
-async function post(path, values) {
-  return portalRequest(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(values),
-  });
-}
+import { portalRequest, postJson } from "./portalApi.js";
 
 function NewPasswordFields() {
   return <>
@@ -49,7 +41,7 @@ export function VerificationForm({ registration }) {
     const phoneNumber = new FormData(event.currentTarget).get("phoneNumber");
     perform(async () => {
       setDemoCode(null);
-      setRequest(await post(base + "/start", { phoneNumber }));
+      setRequest(await postJson(base + "/start", { phoneNumber }));
     });
   }
 
@@ -57,7 +49,7 @@ export function VerificationForm({ registration }) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     perform(async () => {
-      await post(base + "/complete", { requestId: request.requestId, code: values.code, password: confirmedPassword(values) });
+      await postJson(base + "/complete", { requestId: request.requestId, code: values.code, password: confirmedPassword(values) });
       setDemoCode(null);
       setCompleted(true);
     });
@@ -105,7 +97,7 @@ export function ChangePassword() {
     setPending(true);
     setError("");
     try {
-      await post("/api/auth/password/change", { currentPassword: values.currentPassword, password: confirmedPassword(values) });
+      await postJson("/api/auth/password/change", { currentPassword: values.currentPassword, password: confirmedPassword(values) });
       window.location.replace("/login?password=changed");
     } catch (failure) {
       setError(failure.message);

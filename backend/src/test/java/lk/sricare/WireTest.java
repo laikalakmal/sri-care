@@ -26,11 +26,11 @@ class WireTest {
         var bill = new Wire.Event(UUID.randomUUID(), "BillIssued", 1, Instant.now(), "CUST-001",
                 Map.of("billId", UUID.randomUUID().toString(), "billingPeriod", "2027-01", "dueDate", "2027-01-20"));
         assertEquals("Your bill for 2027-01 is due on 2027-01-20",
-                NotificationJobs.message(Billing.EVENT_KEY, bill));
+                NotificationJobs.message(Wire.BILL_ISSUED_KEY, bill));
         var service = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-002",
                 Map.of("serviceId", "international-roaming", "status", "DISCONNECTION_SCHEDULED"));
         assertEquals("Disconnection scheduled for international-roaming",
-                NotificationJobs.message("telco.service-status-changed.v1", service));
+                NotificationJobs.message(Wire.TELCO_STATUS_KEY, service));
         assertEquals(3, NotificationJobs.channels(bill.customerId()).size());
         assertEquals(2, NotificationJobs.channels(service.customerId()).size());
     }
@@ -38,9 +38,9 @@ class WireTest {
     @Test
     void rejectsMissingFieldsAndRoutingTypeMismatch() {
         var invalid = new Wire.Event(UUID.randomUUID(), "BillIssued", 1, Instant.now(), "CUST-001", Map.of());
-        assertThrows(IllegalArgumentException.class, () -> NotificationJobs.message(Billing.EVENT_KEY, invalid));
+        assertThrows(IllegalArgumentException.class, () -> NotificationJobs.message(Wire.BILL_ISSUED_KEY, invalid));
         var mismatch = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-001",
                 Map.of("billId", "id", "billingPeriod", "2027-01", "dueDate", "2027-01-20"));
-        assertThrows(IllegalArgumentException.class, () -> NotificationJobs.message(Billing.EVENT_KEY, mismatch));
+        assertThrows(IllegalArgumentException.class, () -> NotificationJobs.message(Wire.BILL_ISSUED_KEY, mismatch));
     }
 }
