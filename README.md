@@ -14,13 +14,24 @@ docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml up 
 
 Open [Sri-Care](http://localhost:8081). The demo uses synthetic accounts, simulated verification messages, and mock payments.
 
+### Run after using the earlier Phase 4 branch
+
+If you ran the earlier Phase 4 branch, stop its Compose project first to free ports `8081` and `15672`. The merged app uses different Telco and provisioning migrations. Use a new Compose project to keep the older database volumes intact.
+
+Run this in PowerShell from the repository root.
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = 'sri-care-merged'
+docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml up --build -d --wait
+```
+
+Keep using this PowerShell session for the commands below, or set the same project name again in a new session. The smoke tests and shutdown command will then target the correct stack.
+
 ## Try the demo
 
 - **View and pay a bill.** Sign in as `CUST-001` with `SriCareDemo-2026`. Open **Billing**, select an unpaid bill, and choose **Pay bill**. Approve, decline, or cancel in the mock checkout. The portal displays the confirmed result.
 - **Register a new account.** From sign-in, choose **Create an account** and enter `+94000000003`. Send a code, open the **demo SMS inbox** on the same page, and use the code to set a password. Sign in as `CUST-003`. This subscriber is unregistered on a fresh database.
 - **Manage your password.** Use **Forgot your password?** from sign-in to recover it with a verification code. To change it while signed in, open **Account**. Both actions sign out existing browser sessions.
-- **Manage roaming.** Sign in, open **Services**, and activate or deactivate international roaming. The page shows the confirmed state and offers a retry if a change is pending.
-
 - **Manage roaming.** Open **Services**, then activate or deactivate international roaming. If the provisioning mock is unavailable, the page shows the last confirmed state and a retry action.
 
 ## Verify the integrated demo
@@ -31,7 +42,11 @@ python3 scripts/smoke-phase3.py
 python3 scripts/smoke-telco.py --exercise-outage
 ```
 
-Run the account registration check on a fresh demo volume. It registers `CUST-003` and changes its password. The billing check needs an unpaid bill for `CUST-001`. The Telco check stops and restarts the provisioning mock, exercises a retry, and reads the alert records in PostgreSQL.
+On Windows, use `py -3` in place of `python3`.
+
+- The billing check needs an unpaid bill for `CUST-001`.
+- The account check needs a fresh demo volume because it registers `CUST-003` and changes its password.
+- The roaming check stops and restarts only the provisioning mock. It verifies that a pending change can be retried and that the notification worker records the alerts.
 
 To show the monthly queue backlog during the presentation, use a month that has no existing demo bills.
 
@@ -57,7 +72,7 @@ One PostgreSQL instance hosts six service databases. The gateway checks browser 
 
 ## Stop the demo
 
-Run the following from the repository root. Your registrations, password changes, and payments remain in the local Docker volumes.
+Run the following from the repository root with the same Compose project name you used to start the demo. Your registrations, password changes, and payments remain in the local Docker volumes.
 
 ```sh
 docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml down

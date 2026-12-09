@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -84,7 +85,7 @@ def main():
             assert again["operationId"] == pending["operationId"]
             change(primary, False, expected=409)
         finally:
-            compose("up", "-d", "--wait", "--wait-timeout", "30", "provisioning-mock")
+            compose("up", "--no-deps", "--no-build", "-d", "--wait", "--wait-timeout", "30", "provisioning-mock")
 
     active = change(primary, True)
     assert active["status"] == "ACTIVE" and state(primary)["active"] is True
@@ -98,7 +99,7 @@ def main():
     assert inactive["status"] == "INACTIVE" and state(primary)["active"] is False
     expect_alert(inactive["eventId"], "international-roaming is inactive")
     fixture = subprocess.check_output(
-        ["python3", "scripts/publish-telco-fixture.py", "--status", "SERVICE_ISSUE"],
+        [sys.executable, "scripts/publish-telco-fixture.py", "--status", "SERVICE_ISSUE"],
         cwd=ROOT, text=True, timeout=15,
     ).strip()
     expect_alert(fixture, "Service issue for international-roaming")

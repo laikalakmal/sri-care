@@ -104,7 +104,6 @@ export default function ConnectedPortal({ path, billing }) {
   else if (billingPage) content = billing;
   else if (path === "/services") content = <ServiceManagement />;
   else if (path === "/account") content = <Account customerId={session.customer.customerId} />;
-  else if (path === "/services") content = <ServicesPage />;
 
   return <PortalShell path={path}>{content}</PortalShell>;
 }

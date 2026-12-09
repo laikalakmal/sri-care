@@ -86,7 +86,7 @@ Keep one pending operation per customer and service. Send the same operation ID 
 
 The integrated Compose setup exposes international roaming under **Services**. Both Telco and the provisioning mock treat a customer with no stored roaming state as inactive. Telco uses the verified JWT subject to identify the customer. A pending change can be resumed from the same page even after a refresh.
 
-Set `SRI_PROVISIONING_MODE` before recreating the mock to exercise recovery on an isolated demo stack. Use `reject` for a provider rejection or `timeout-after-apply` to commit the change but delay the first response. In the timeout case, **Retry change** reuses the stored operation ID. Use `normal` for ordinary operation. Run `python3 scripts/smoke-phase4.py --mode timeout-after-apply` to check the timeout flow with both demo customers initially inactive.
+Run `python3 scripts/smoke-telco.py --exercise-outage` against an isolated demo stack to stop and restart the provisioning mock and check that a retry reuses the saved operation ID.
 
 ### Event example for Laika
 

@@ -1,12 +1,15 @@
 package lk.sricare.telco;
 
+import java.time.Duration;
 import java.util.UUID;
 
+import io.netty.channel.ChannelOption;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import reactor.netty.http.client.HttpClient;
 
 @Component
 class ProvisioningClient {
@@ -15,9 +18,11 @@ class ProvisioningClient {
 
     ProvisioningClient(@Value("${sri.provisioning-url:http://provisioning-mock:8080}") String url,
                        @Value("${sri.provisioning-key}") String key) {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(1200);
-        factory.setReadTimeout(2000);
+        var transport = HttpClient.create()
+                .resolver(resolver -> resolver.cacheMaxTimeToLive(Duration.ofSeconds(5)))
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1200)
+                .responseTimeout(Duration.ofMillis(2000));
+        var factory = new ReactorClientHttpRequestFactory(transport);
         this.rest = RestClient.builder().baseUrl(url).requestFactory(factory).build();
         if (key.isBlank()) throw new IllegalArgumentException("SRI_PROVISIONING_KEY must be configured");
         this.key = key;

@@ -30,8 +30,9 @@ message = {
 }
 credentials = f"sricare:{os.environ.get('SRI_RABBIT_PASSWORD', 'local-rabbit')}"
 authorization = "Basic " + base64.b64encode(credentials.encode()).decode()
+rabbit_ui = os.environ.get("SRI_RABBIT_MANAGEMENT_URL", "http://localhost:15672").rstrip("/")
 request = urllib.request.Request(
-    "http://localhost:15672/api/exchanges/%2F/sri-care.events/publish",
+    rabbit_ui + "/api/exchanges/%2F/sri-care.events/publish",
     data=json.dumps(message).encode(),
     headers={"Content-Type": "application/json", "Authorization": authorization},
 )
