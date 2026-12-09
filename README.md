@@ -19,6 +19,7 @@ Open [Sri-Care](http://localhost:8081). The demo uses synthetic accounts, simula
 - **View and pay a bill.** Sign in as `CUST-001` with `SriCareDemo-2026`. Open **Billing**, select an unpaid bill, and choose **Pay bill**. Approve, decline, or cancel in the mock checkout. The portal displays the confirmed result.
 - **Register a new account.** From sign-in, choose **Create an account** and enter `+94000000003`. Send a code, open the **demo SMS inbox** on the same page, and use the code to set a password. Sign in as `CUST-003`. This subscriber is unregistered on a fresh database.
 - **Manage your password.** Use **Forgot your password?** from sign-in to recover it with a verification code. To change it while signed in, open **Account**. Both actions sign out existing browser sessions.
+- **Manage roaming.** Sign in, open **Services**, and activate or deactivate international roaming. The page shows the confirmed state and offers a retry if a change is pending.
 
 - **Manage roaming.** Open **Services**, then activate or deactivate international roaming. If the provisioning mock is unavailable, the page shows the last confirmed state and a retry action.
 
