@@ -39,7 +39,7 @@ The milestone for the first integrated run is a successful Accounts sign-in as `
 ### Phase 2 implementation notes
 
 - Accounts stores the digest of each opaque browser session ID and its CSRF token in PostgreSQL. A successful login consumes the pre-login session and issues a new session and CSRF token. Logout revokes the session. Accounts issues an RS256 access token for a verified session when the Gateway calls the private resolution endpoint.
-- The Gateway validates tokens before forwarding their bearer identity to Billing or Telco. Browser cookies and CSRF headers stay out of business-service requests. The Telco route uses the same protection and currently reaches the service scaffold.
+- The Gateway validates tokens before forwarding their bearer identity to Billing or Telco. Browser cookies and CSRF headers stay out of business-service requests.
 - The integrated mock checkout uses the portal origin. Gateway publishes only its hosted checkout route. Checkout-session creation and the payment callback use the private service network. The standalone billing demonstration uses its own gateway and provider port.
 - The demo uses one Accounts instance with a startup-generated signing key and a unique key ID. The configured session cookie is secure by default and the loopback overlay explicitly permits HTTP. A shared deployment would use HTTPS, a managed signing key with rotation, and private service credentials.
 
@@ -83,6 +83,10 @@ For registration and reset, use short-lived, one-time challenges with a purpose,
 | `PUT /internal/subscribers/{customerId}/services/{serviceId}` | Provisioning mock accepts the desired state and an operation ID. Repeating the same operation ID returns the same outcome. |
 
 Keep one pending operation per customer and service. Send the same operation ID when retrying after a timeout. Persist the confirmed state and pending event in a single Telco transaction once provisioning succeeds. Publish the event asynchronously with the same event ID across retries. During an uncertain operation, show a pending state and allow a retry or status check using the same operation. A confirmed no-op produces no additional status-change event. Use an adapter to keep the vendor response format out of the customer API.
+
+The integrated Compose setup exposes international roaming under **Services**. Both Telco and the provisioning mock treat a customer with no stored roaming state as inactive. Telco uses the verified JWT subject to identify the customer. A pending change can be resumed from the same page even after a refresh.
+
+Set `SRI_PROVISIONING_MODE` before recreating the mock to exercise recovery on an isolated demo stack. Use `reject` for a provider rejection or `timeout-after-apply` to commit the change but delay the first response. In the timeout case, **Retry change** reuses the stored operation ID. Use `normal` for ordinary operation. Run `python3 scripts/smoke-phase4.py --mode timeout-after-apply` to check the timeout flow with both demo customers initially inactive.
 
 ### Event example for Laika
 
@@ -129,10 +133,10 @@ Check a task once its verification passes. Record the test output or demo eviden
 
 ### Week 4 · Telco action and event delivery
 
-- [ ] **TEL-01 · Build the provisioning mock and Telco adapter.** Seed roaming state per customer. Support read, desired-state update, and repeat operations with the same ID. Add demo scenarios for failure and timeout. **Verify** repeated updates with one operation ID produce one change.
-- [ ] **TEL-02 · Build the Telco API and state handling.** Own state by customer ID and service ID. Reserve one pending operation at a time and call the provider outside the database transaction. Confirm or reconcile the operation before showing the final state. **Verify** a timeout shows pending or a recoverable error, a later retry resolves correctly, and the second customer’s state is independent.
-- [ ] **TEL-03 · Connect the service management screen.** Show the current state and offer activate or deactivate. Show pending, success, and recoverable errors. **Verify** roaming can be activated, refreshed, and deactivated through the gateway.
-- [ ] **TEL-04 · Publish service events.** Store a pending event with the confirmed state, then publish in the background to the agreed exchange. Mark each event published after broker confirmation and routing checks, and reuse the ID on retries. Add a fixture for a service issue or disconnection warning. **Verify** Laika’s worker accepts both the activation and the fixture event. Pairs with Laika’s **INT-02**.
+- [x] **TEL-01 · Build the provisioning mock and Telco adapter.** Seed roaming state per customer. Support read, desired-state update, and repeat operations with the same ID. Add demo scenarios for failure and timeout. **Verify** repeated updates with one operation ID produce one change.
+- [x] **TEL-02 · Build the Telco API and state handling.** Own state by customer ID and service ID. Reserve one pending operation at a time and call the provider outside the database transaction. Confirm or reconcile the operation before showing the final state. **Verify** a timeout shows pending or a recoverable error, a later retry resolves correctly, and the second customer’s state is independent.
+- [x] **TEL-03 · Connect the service management screen.** Show the current state and offer activate or deactivate. Show pending, success, and recoverable errors. **Verify** roaming can be activated, refreshed, and deactivated through the gateway.
+- [x] **TEL-04 · Publish service events.** Store a pending event with the confirmed state, then publish in the background to the agreed exchange. Mark each event published after broker confirmation and routing checks, and reuse the ID on retries. Add a fixture for a service issue or disconnection warning. **Verify** Laika’s worker accepts both the activation and the fixture event. Pairs with Laika’s **INT-02**.
 
 ### Week 5 · Full system integration
 
