@@ -1,6 +1,6 @@
 # Billing and notifications screencast
 
-Use this segment after the overview of the portal and signup. Plan for about four minutes of member narration. The combined demonstration must stay under ten minutes and include both members.
+Use this segment after the account and roaming demonstration in the [combined screencast](combined-screencast.md). Plan for about four minutes of member narration. The combined demonstration must stay under ten minutes and include both members.
 
 | Time | What to show | Narration |
 |---|---|---|
@@ -13,5 +13,5 @@ Use this segment after the overview of the portal and signup. Plan for about fou
 
 - Follow the [README](../README.md) on a clean run. Use different monthly periods for the smoke check and final recording.
 - Confirm `CUST-001` can open the past paid bill and a current unpaid bill. Set up the browser tabs for the portal and RabbitMQ.
-- Run `scripts/smoke.py` against the running demo. During rehearsal, also exercise the worker pause and restart, broker restart, and one failing delivery channel.
+- Run `scripts/smoke-phase2.py` against the integrated demo. During rehearsal, also exercise the worker pause and restart, broker restart, and one failing delivery channel.
 - Record your own narration and combine it with your teammate’s account and Telco demonstration. Include both members’ index numbers in the team PDF and check the final screencast duration against Section 4 of the brief.

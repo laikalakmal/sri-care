@@ -1,0 +1,22 @@
+digraph SriCare {
+  graph [bgcolor="transparent", rankdir=TB, nodesep=0.35, ranksep=0.48, pad=0.16]
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", color="#166052", fillcolor="#EAF5F0", margin="0.18,0.12"]
+  edge [fontname="DejaVu Sans", fontsize=10, color="#52786F", fontcolor="#2C4640"]
+  clients [label="Web portal\nFuture iOS and Android clients"]
+  gateway [label="API Gateway", fillcolor="#CDE9DD"]
+  account [label="Accounts"]
+  billing [label="Billing and Payments"]
+  telco [label="Telco"]
+  alerts [label="Notifications"]
+  payment [label="Hosted card checkout", fillcolor="#F5F4E9", color="#887954"]
+  vendor [label="Network provisioning", fillcolor="#F5F4E9", color="#887954"]
+  chat [label="Proposed customer-care chat", fillcolor="#F3F4F4", color="#6F7D7C"]
+  clients -> gateway [label="Shared API"]
+  {rank=same; account; billing; telco; chat}
+  gateway -> {account billing telco}
+  gateway -> chat [style=dashed]
+  billing -> payment
+  telco -> vendor
+  billing -> alerts [label="Bill events"]
+  telco -> alerts [label="Service events"]
+}

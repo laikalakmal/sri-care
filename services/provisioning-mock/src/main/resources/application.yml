@@ -14,3 +14,7 @@ management:
       group:
         readiness:
           include: readinessState,db
+
+
+sri:
+  provisioning-key: ${SRI_PROVISIONING_KEY}

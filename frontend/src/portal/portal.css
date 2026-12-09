@@ -33,3 +33,28 @@
   border: 0;
   border-radius: 0.25rem;
 }
+
+.portal-service {
+  padding: 1rem 1.25rem;
+  max-width: 28rem;
+  margin-top: 1rem;
+  border: 1px solid #c7d8d1;
+  border-radius: 0.5rem;
+}
+
+.portal-service h2 {
+  margin-top: 0;
+}
+
+.portal-service button {
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+  color: white;
+  background: #103d34;
+  border: 0;
+  border-radius: 0.25rem;
+}
+
+.portal-service button:disabled {
+  opacity: 0.65;
+}

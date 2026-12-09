@@ -189,3 +189,7 @@ At the end of each working session, update the checkboxes, record which checks r
 | SUB-04–05 | [Screencast segment and rehearsal checks](billing-screencast.md) are ready. Live recording, both voices, the combined report, and final submission preparation depend on a working integrated run. |
 
 **Next check:** On a machine with Docker access, start both Compose files using the README. Run the HTTP smoke script, then pause and resume Notifications during a new bill run. Record the results here before checking off the associated tasks.
+
+### Integrated portal update
+
+The combined stack now exposes the Billing and Telco flows through the Gateway at port 8081. The Billing Maven tests passed. The runtime checks against the merged stack could not start in this session because Docker socket access is blocked. The integrated demo and its three smoke scripts are documented in the README. The [combined solution document](sri-care-solution.md) and [screencast](combined-screencast.md) include both contributors' flows.
