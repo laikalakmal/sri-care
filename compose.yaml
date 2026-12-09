@@ -82,6 +82,9 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/notifications
       DATABASE_USER: notifications
       DATABASE_PASSWORD: ${SRI_NOTIFICATIONS_DB_PASSWORD:-local-notifications}
+      SRI_JWKS_URL: ${SRI_JWKS_URL:-http://demo-gateway:8080/internal/jwks}
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
       SRI_AMQP_URI: ${SRI_AMQP_URI:-amqp://sricare:local-rabbit@rabbitmq:5672}
       SRI_FAILED_CHANNEL: ${SRI_FAILED_CHANNEL:-}
     depends_on:

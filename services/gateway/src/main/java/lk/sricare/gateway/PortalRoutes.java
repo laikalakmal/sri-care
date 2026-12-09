@@ -19,6 +19,7 @@ class PortalRoutes {
                                @Value("${sri.accounts-url}") String accounts,
                                @Value("${sri.billing-url}") String billing,
                                @Value("${sri.telco-url}") String telco,
+                               @Value("${sri.notifications-url}") String notifications,
                                @Value("${sri.checkout-service-url}") String checkout,
                                @Value("${sri.gateway-secret}") String secret) {
         return builder.routes()
@@ -34,6 +35,8 @@ class PortalRoutes {
                         .filters(f -> f.filter(customer)).uri(billing))
                 .route("telco", r -> r.path("/api/services", "/api/services/**")
                         .filters(f -> f.filter(customer)).uri(telco))
+                .route("alerts", r -> r.path("/api/alerts").and().method(HttpMethod.GET)
+                        .filters(f -> f.filter(customer)).uri(notifications))
                 .route("hosted-checkout", r -> r.path("/checkout/{id}").and().method(HttpMethod.GET, HttpMethod.POST)
                         .filters(f -> f.removeRequestHeader(HttpHeaders.COOKIE)
                                 .removeRequestHeader(HttpHeaders.AUTHORIZATION).removeRequestHeader(GATEWAY_KEY))

@@ -25,6 +25,7 @@ The demo uses synthetic accounts, simulated verification messages, and mock paym
 - **Register a new account.** From sign-in, choose **Create an account** and enter `+94000000003`. Send a code, open the **demo SMS inbox** on the same page, and use the code to set a password. Sign in as `CUST-003`. This subscriber is unregistered on a fresh database.
 - **Manage your password.** Use **Forgot your password?** from sign-in to recover it with a verification code. To change it while signed in, open **Account**. Both actions sign out existing browser sessions.
 - **Manage roaming.** Open **Services**, then activate or deactivate international roaming. If the provisioning mock is unavailable, the page shows the last confirmed state and a retry action.
+- **See alerts.** Open **Alerts** and select **Refresh alerts** after activating roaming or generating a bill batch. The tab shows recent simulated Email, SMS, and Push delivery records for the signed-in customer.
 
 ## Stop the demo
 
@@ -59,7 +60,7 @@ python3 scripts/run-bill-batch.py 2027-02 --count 50
 docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml exec rabbitmq rabbitmqctl list_queues name messages_ready
 ```
 
-Watch **Ready** in the `sri-care.notifications` queue using the [RabbitMQ dashboard](http://localhost:15672) or the command above. Pay a bill in the portal, then restart the worker and check the recorded deliveries.
+Watch **Ready** in the `sri-care.notifications` queue using the [RabbitMQ dashboard](http://localhost:15672) or the command above. Pay the new bill in the portal while the worker is stopped. Restart the worker, then open **Alerts** and refresh to see the bill alert. The query below is optional and shows the delivery totals across customers.
 
 ```sh
 docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml start notifications

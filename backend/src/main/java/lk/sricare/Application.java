@@ -6,6 +6,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -45,6 +46,13 @@ public class Application {
             @Value("${sri.jwks-url}") String jwks,
             @Value("${sri.issuer:urn:sri-care:accounts}") String issuer,
             @Value("${sri.audience:sri-care-api}") String audience) throws Exception {
+        return customerSecurity(http, jwks, issuer, audience)
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/health", "/internal/payment-callbacks/mock",
+                        "/internal/demo/bill-runs").permitAll().anyRequest().authenticated())
+                .build();
+    }
+
+    private HttpSecurity customerSecurity(HttpSecurity http, String jwks, String issuer, String audience) throws Exception {
         var decoder = NimbusJwtDecoder.withJwkSetUri(jwks).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(issuer),
@@ -54,9 +62,7 @@ public class Application {
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/health", "/internal/payment-callbacks/mock",
-                        "/internal/demo/bill-runs").permitAll().anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(decoder))).build();
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(decoder)));
     }
 
     @Bean
@@ -67,8 +73,15 @@ public class Application {
 
     @Bean
     @ConditionalOnProperty(name = "sri.role", havingValue = "notifications")
-    SecurityFilterChain workerSecurity(HttpSecurity http) throws Exception {
-        return internalSecurity(http, "/health");
+    SecurityFilterChain workerSecurity(HttpSecurity http,
+            @Value("${sri.jwks-url}") String jwks,
+            @Value("${sri.issuer:urn:sri-care:accounts}") String issuer,
+            @Value("${sri.audience:sri-care-api}") String audience) throws Exception {
+        return customerSecurity(http, jwks, issuer, audience)
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/alerts").authenticated()
+                        .anyRequest().denyAll())
+                .build();
     }
 
     private SecurityFilterChain internalSecurity(HttpSecurity http, String... paths) throws Exception {

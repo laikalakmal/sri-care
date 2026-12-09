@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import PortalShell from "./PortalShell.jsx";
 import ServiceManagement from "./ServiceManagement.jsx";
+import Alerts from "./Alerts.jsx";
 import { ChangePassword, VerificationForm } from "./AccountForms.jsx";
 import { portalRequest, postJson, signInDestination, signInUrl } from "./portalApi.js";
 
@@ -72,7 +73,7 @@ export default function ConnectedPortal({ path, billing }) {
   const login = path === "/login";
   const verification = path === "/register" || path === "/password/reset";
   const billingPage = path === "/bills" || path.startsWith("/bills/");
-  const gated = billingPage || path === "/account" || path === "/services";
+  const gated = billingPage || path === "/account" || path === "/services" || path === "/alerts";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,7 +104,8 @@ export default function ConnectedPortal({ path, billing }) {
   else if (verification) content = <VerificationForm registration={path === "/register"} />;
   else if (billingPage) content = billing;
   else if (path === "/services") content = <ServiceManagement />;
+  else if (path === "/alerts") content = <Alerts />;
   else if (path === "/account") content = <Account customerId={session.customer.customerId} />;
 
-  return <PortalShell path={path}>{content}</PortalShell>;
+  return <PortalShell path={path} showAlerts>{content}</PortalShell>;
 }

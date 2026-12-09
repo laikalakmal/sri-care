@@ -8,11 +8,11 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from uuid import UUID
 
 from smoke_phase2_helpers import PORTAL, browser, csrf, get, sign_in
 
 SERVICE = "/api/services/international-roaming"
+ALERTS = "/api/alerts"
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.phase1.yaml", "-f", "compose.phase2.yaml"]
 
@@ -42,19 +42,19 @@ def change(client, active, expected=200, with_csrf=True):
         return response.read()
 
 
-def expect_alert(event_id, message):
-    event_id = UUID(event_id)
+def expect_alert(primary, secondary, event_id, message):
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
-        records = compose("exec", "-T", "postgres", "psql", "-XAt", "-U", "postgres", "-d", "notifications",
-                          "-c", f"select channel, status, message from delivery where event_id = '{event_id}'",
-                          timeout=12)
-        rows = {tuple(line.split("|", 2)) for line in records.splitlines()}
+        records = json.loads(get(primary, ALERTS))
+        deliveries = [item for item in records if item["eventId"] == event_id]
+        rows = {(item["channel"], item["status"], item["message"]) for item in deliveries}
         expected = {(channel, "SENT", message) for channel in ("EMAIL", "SMS", "PUSH")}
         if rows == expected:
+            assert len(deliveries) == 3 and all(item["receivedAt"] for item in deliveries)
+            assert all(item["eventId"] != event_id for item in json.loads(get(secondary, ALERTS)))
             return
         time.sleep(1)
-    raise AssertionError(f"Expected all three channel deliveries for {event_id}, got {records!r}")
+    raise AssertionError(f"Expected all three channel deliveries for {event_id}, got {deliveries!r}")
 
 
 def main():
@@ -64,6 +64,7 @@ def main():
     args = parser.parse_args()
     anonymous, _ = browser()
     get(anonymous, "/api/services", expected=401)
+    get(anonymous, ALERTS, expected=401)
     get(anonymous, "/internal/subscribers/CUST-001/services/international-roaming", expected=404)
     primary, _ = browser()
     secondary, _ = browser()
@@ -91,19 +92,20 @@ def main():
     assert active["status"] == "ACTIVE" and state(primary)["active"] is True
     if args.exercise_outage:
         assert active["eventId"] == pending["operationId"]
-    expect_alert(active["eventId"], "international-roaming is active")
+    expect_alert(primary, secondary, active["eventId"], "international-roaming is active")
     assert change(primary, True)["eventId"] is None
     assert state(secondary) == other_before
 
     inactive = change(primary, False)
     assert inactive["status"] == "INACTIVE" and state(primary)["active"] is False
-    expect_alert(inactive["eventId"], "international-roaming is inactive")
-    fixture = subprocess.check_output(
-        [sys.executable, "scripts/publish-telco-fixture.py", "--status", "SERVICE_ISSUE"],
-        cwd=ROOT, text=True, timeout=15,
-    ).strip()
-    expect_alert(fixture, "Service issue for international-roaming")
-    print("Activation, deactivation, no-op, access controls, customer isolation, and alert delivery passed.")
+    for status, message in (("SERVICE_ISSUE", "Service issue for international-roaming"),
+                            ("DISCONNECTION_SCHEDULED", "Disconnection scheduled for international-roaming")):
+        fixture = subprocess.check_output(
+            [sys.executable, "scripts/publish-telco-fixture.py", "--status", status],
+            cwd=ROOT, text=True, timeout=15,
+        ).strip()
+        expect_alert(primary, secondary, fixture, message)
+    print("Provisioning, simulated delivery, and customer isolation in the Alerts API passed.")
 
 
 if __name__ == "__main__":

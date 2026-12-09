@@ -42,7 +42,7 @@ export function signInDestination() {
   if (!target.startsWith("/") || target.startsWith("//") || !URL.canParse(target, location.origin)) return "/bills";
 
   const url = new URL(target, location.origin);
-  const portalPath = /^\/(?:account|services|bills(?:\/(?:return|[\da-f-]{36}))?)?$/i;
+  const portalPath = /^\/(?:account|services|alerts|bills(?:\/(?:return|[\da-f-]{36}))?)?$/i;
   return url.origin === location.origin && portalPath.test(url.pathname) ? url.pathname + url.search : "/bills";
 }
 

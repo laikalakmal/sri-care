@@ -58,3 +58,33 @@
 .portal-service button:disabled {
   opacity: 0.65;
 }
+
+.portal-alerts button {
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+  color: white;
+  background: #103d34;
+  border: 0;
+  border-radius: 0.25rem;
+}
+
+.portal-alerts button:disabled {
+  opacity: 0.65;
+}
+
+.portal-alerts-table {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.portal-alerts table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.portal-alerts th,
+.portal-alerts td {
+  padding: 0.65rem;
+  border-bottom: 1px solid #c7d8d1;
+}
