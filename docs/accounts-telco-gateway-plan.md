@@ -141,7 +141,7 @@ Check a task once its verification passes. Record the test output or demo eviden
 ### Week 5 · Full system integration
 
 - [ ] **TEAM-04 · Bring up all services with Laika.** Run the shared Compose setup from a fresh checkout and check that service settings, seeded data, and browser credentials agree. **Verify** both members can run sign-in, bill lookup, mock checkout, service activation, and notifications using the same instructions.
-- [ ] **TEAM-05 · Exercise the acceptance scenarios.** Record the expected and observed outcomes below. Cover security-sensitive state changes with repeatable checks. **Verify** account recovery and provisioning continue to behave predictably across a restart and the shared worker receives the expected Telco event.
+- [x] **TEAM-05 · Exercise the acceptance scenarios.** Record the expected and observed outcomes below. Cover security-sensitive state changes with repeatable checks. **Verify** account recovery and provisioning continue to behave predictably across a restart and the shared worker receives the expected Telco event.
 - [ ] **TEAM-06 · Rehearse the complete demo.** Run Laika’s bill and notification demo using the README. Have Laika run registration and roaming. **Verify** both members can drive the demo and know which logs or screens to inspect when a dependency is unavailable.
 
 ### Week 6 · Report, screencast, and submission
@@ -168,6 +168,23 @@ Check a task once its verification passes. Record the test output or demo eviden
 | T10 | Start from a fresh checkout and load the shared demo. | Accounts, gateway, billing, provisioning, and notifications work together using the documented startup commands. |
 | T11 | Submit a state-changing browser request with the session cookie and a missing or invalid CSRF token. | The gateway rejects the request and preserves the stored account, billing, or service state. |
 
+### Phase 5 verification on 13 December 2026
+
+The documented Compose startup command passed from a fresh local clone of `main` at `42259a0`, with a uniquely named Compose project and fresh volumes. Nine long-running services reported healthy, the database initializer exited successfully, and Flyway applied the expected migrations in all six service databases.
+
+| Scenarios | Observed result |
+|---|---|
+| T01, T02 | Two concurrent registration submissions produced one account for `CUST-003`. An unknown phone received the generic response. Expired and consumed codes were rejected, and a different browser could not read the demo SMS code. |
+| T03, T04 | A pending recovery challenge and an existing session survived an Accounts restart. Recovery and password change rejected the previous password and revoked existing sessions. The signed-in change rejected incorrect current credentials. |
+| T05, T08, T11 | The integrated billing and checkout smoke test passed. A second customer could not read the first customer’s bill, payment, or alerts. Protected routes rejected anonymous requests and state-changing requests with missing or stale CSRF tokens. |
+| T06, T07 | Activation and deactivation passed through the Gateway. The provisioning-outage test preserved the pending operation ID across a retry, rejected a conflicting operation, and suppressed an event on a confirmed no-op. |
+| T09 | Roaming, service issue, and disconnection events produced customer-scoped deliveries. A confirmed roaming change made during a RabbitMQ outage reached the Alerts API after RabbitMQ restarted. |
+| T10 | Chrome returned to **Alerts** after sign-in, displayed the three bill deliveries for the customer, retained roaming state after refresh, confirmed a mock checkout, and signed out. |
+
+The billing backlog test queued 50 bill events while Notifications was stopped. Checkout confirmed during the pause. After recovery the queue drained and PostgreSQL held 149 simulated delivery records for those 50 events, including three channels for `CUST-001` and two for `CUST-002`.
+
+The second team member’s clean run and the joint demo rehearsal remain open under **TEAM-04** and **TEAM-06**.
+
 ## Lecture and brief references for your report
 
 | Source | Where to use it |
@@ -186,7 +203,7 @@ Check a task once its verification passes. Record the test output or demo eviden
 | 8 Dec 2026 | Phase 1 scaffold verified locally. Contract review with Laika is pending. | Maven and both frontend builds passed. All four services became healthy on a fresh Compose run and on a rebuild with the existing database volume. Verified the three Flyway migrations, database role isolation, Chrome navigation, and the standalone billing smoke test. |
 | 8 Dec 2026 | Phase 2 sign-in and Billing handoff verified locally. | Gateway token tests and the Phase 2 smoke check passed. In Chrome, `CUST-001` signed in, reloaded a seeded bill, approved the mock checkout, returned to a paid bill, and signed out. |
 | 8 Dec 2026 | Phase 3 account self-service verified locally. | Chrome registration, recovery, and password changes passed. The Phase 3 smoke check covered duplicate submissions, code isolation, the attempt limit, and session revocation. An expired code was rejected, and the Phase 2 billing smoke check still passed. |
-
 | 8 Dec 2026 | Telco implementation and combined materials prepared. | The new service sources compiled against the locally cached Java libraries. Two provisioning HTTP tests passed. The live checks are pending because Docker socket access is blocked in this session and the pinned Maven parent is absent from the cache. See the README for the integrated checks and the combined screencast. |
+| 13 Dec 2026 | Phase 5 local integration verified. | Fresh checkout, database migrations, account recovery after restart, provisioning recovery, checkout during an alert backlog, RabbitMQ recovery, and Chrome workflows passed. |
 
 In each working session, check off verified tasks, record the relevant test or demo result, and name the next task. Flag any change to a customer ID, route, token claim, or event field in both plans before integrating it.

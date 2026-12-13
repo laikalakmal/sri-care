@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Exercise account self-service on a fresh, isolated demo volume."""
 
+import argparse
 import concurrent.futures
 import http.cookiejar
 import json
 import os
+from pathlib import Path
+import subprocess
 import urllib.error
 import urllib.request
 
@@ -14,6 +17,7 @@ PORTAL = os.environ.get("SRI_PHASE2_PORTAL_URL", "http://localhost:8081").rstrip
 PASSWORD = "Phase3Demo-First!"
 CHANGED = "Phase3Demo-Second!"
 RECOVERED = "Phase3Demo-Third!"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def client():
@@ -63,7 +67,18 @@ def race_registration(browser, challenge, sms):
         assert sorted(pool.map(lambda _: submit(), range(2))) == [204, 400]
 
 
+def restart_accounts():
+    compose = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.phase1.yaml", "-f", "compose.phase2.yaml"]
+    subprocess.run([*compose, "restart", "--no-deps", "accounts"], cwd=ROOT, check=True, timeout=45)
+    subprocess.run([*compose, "up", "--no-deps", "--no-build", "-d", "--wait", "--wait-timeout", "40", "accounts"],
+                   cwd=ROOT, check=True, timeout=55)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exercise-restart", action="store_true",
+                        help="Restart Accounts after issuing a recovery code")
+    args = parser.parse_args()
     register = "/register"
     recover = "/password/reset"
     first = client()
@@ -91,6 +106,11 @@ def main():
     recovery_client = client()
     recovery = begin(recovery_client, recover, "+94000000003")
     sms = code(recovery_client, recovery)
+    if args.exercise_restart:
+        restart_accounts()
+        assert code(recovery_client, recovery) == sms
+        assert json.loads(get(first, "/api/auth/me"))["customerId"] == "CUST-003"
+        print("Recovery challenge and browser session survived the Accounts restart.")
     request_data = payload(recovery, sms, RECOVERED)
     post(recovery_client, recover + "/complete", request_data, 204)
     post(recovery_client, recover + "/complete", request_data, 400)

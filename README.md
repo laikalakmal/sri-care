@@ -42,15 +42,17 @@ docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml dow
 
 ```sh
 python3 scripts/smoke-phase2.py
-python3 scripts/smoke-phase3.py
+python3 scripts/smoke-phase3.py --exercise-restart
 python3 scripts/smoke-telco.py --exercise-outage
+python3 scripts/smoke-billing-alerts.py 2027-05
 ```
 
 On Windows, use `py -3` in place of `python3`.
 
 - The billing check needs an unpaid bill for `CUST-001`.
-- The account check needs a fresh demo volume because it registers `CUST-003` and changes its password.
+- The account check needs a fresh demo volume because it registers `CUST-003` and changes its password. It restarts Accounts after issuing the recovery code to verify that recovery can continue.
 - The roaming check stops and restarts only the provisioning mock. It verifies that a pending change can be retried and that the notification worker records the alerts.
+- The billing alerts check pauses notifications, approves a mock payment while alerts are queued, then resumes delivery. Use an unused demo billing month.
 
 To show the monthly queue backlog during the presentation, use a month that has no existing demo bills.
 
