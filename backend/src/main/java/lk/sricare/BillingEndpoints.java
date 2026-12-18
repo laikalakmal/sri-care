@@ -69,7 +69,9 @@ class BillingEndpoints {
         }
         if (event.eventId() == null || event.orderId() == null || event.providerPaymentId() == null
                 || event.amount() == null || event.outcome() == null
-                || !List.of("SUCCEEDED", "FAILED", "CANCELLED").contains(event.outcome())) {
+                || !List.of("SUCCEEDED", "FAILED", "CANCELLED").contains(event.outcome())
+                || (event.cardType() != null
+                        && (!Wire.validCardType(event.cardType()) || "CANCELLED".equals(event.outcome())))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         billing.applyCallback(event);

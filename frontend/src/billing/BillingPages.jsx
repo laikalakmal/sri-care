@@ -5,6 +5,8 @@ const money = (bill) => new Intl.NumberFormat("en-LK", {
   style: "currency", currency: bill.currency
 }).format(Number(bill.amount));
 
+const cardLabels = { CREDIT: "Test credit card", DEBIT: "Test debit card" };
+
 function Status({ value }) {
   const labels = { PAID: "Paid", UNPAID: "Unpaid", PENDING: "Pending", SUCCEEDED: "Paid",
     FAILED: "Declined", CANCELLED: "Cancelled" };
@@ -100,13 +102,19 @@ export function PaymentReturn({ request, paymentId }) {
   const resource = useResource(request, paymentId && `/api/payments/${encodeURIComponent(paymentId)}`, true);
   return <section className="billing"><a href="/bills">All bills</a><h1>Payment status</h1>
     {paymentId ? <Load resource={resource}>{(payment) => <div className="bill-card">
-      <Status value={payment.status}/>
-      <p>{{
-        SUCCEEDED: "Your bill has been paid.",
-        FAILED: "The payment was declined. You can try again from the bill.",
-        CANCELLED: "The payment was cancelled. You can try again from the bill.",
-        PENDING: "Waiting for payment confirmation. Refresh this page to check again."
-      }[payment.status]}</p>
+      <div role="status">
+        <Status value={payment.status}/>
+        <p>{{
+          SUCCEEDED: "Your bill has been paid.",
+          FAILED: "The payment was declined. You can try again from the bill.",
+          CANCELLED: "The payment was cancelled. You can try again from the bill.",
+          PENDING: "Waiting for payment confirmation. Refresh this page to check again."
+        }[payment.status]}</p>
+      </div>
+      <dl className="payment-details">
+        {cardLabels[payment.cardType] && <><dt>Method</dt><dd>{cardLabels[payment.cardType]}</dd></>}
+        <dt>Reference</dt><dd>{payment.paymentId}</dd>
+      </dl>
       <a href={`/bills/${payment.billId}`}>Return to bill</a>
     </div>}</Load> : <p role="alert">The payment reference is missing.</p>}
   </section>;

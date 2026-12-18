@@ -55,12 +55,13 @@ def pay_bill(client, month):
     payment = json.loads(write(client, bill_path + "/payments", {}, csrf(client)))
     checkout_url = payment["checkoutUrl"]
     assert checkout_url.startswith(PORTAL + "/checkout/"), payment
-    body = urllib.parse.urlencode({"outcome": "SUCCEEDED"}).encode()
+    body = urllib.parse.urlencode({"outcome": "SUCCEEDED", "cardType": "CREDIT"}).encode()
     request(client, checkout_url, body,
             {"Content-Type": "application/x-www-form-urlencoded", "Origin": PORTAL})
     payment_path = "/api/payments/" + payment["paymentId"]
     wait_until(lambda: json.loads(get(client, payment_path))["status"] == "SUCCEEDED",
                "Payment was not confirmed while notifications were stopped")
+    assert json.loads(get(client, payment_path))["cardType"] == "CREDIT"
     assert json.loads(get(client, bill_path))["status"] == "PAID"
 
 
