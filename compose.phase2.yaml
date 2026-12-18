@@ -24,6 +24,29 @@ services:
     environment:
       SRI_JWKS_URL: http://accounts:8080/internal/jwks
 
+  chat:
+    build: ./backend
+    image: sri-care-backend:local
+    restart: on-failure
+    healthcheck:
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q '200'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 25s
+      retries: 12
+    environment:
+      SRI_ROLE: chat
+      SRI_DEMO: "true"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/chat
+      DATABASE_USER: chat
+      DATABASE_PASSWORD: ${SRI_CHAT_DB_PASSWORD:-local-chat}
+      SRI_JWKS_URL: http://accounts:8080/internal/jwks
+      SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
+      SRI_AUDIENCE: ${SRI_AUDIENCE:-sri-care-api}
+      SRI_SHARED_SECRET: ${SRI_SHARED_SECRET:-local-callback-secret-change-outside-demo}
+    depends_on:
+      phase1-db-init: {condition: service_completed_successfully}
+
   gateway:
     build:
       args:
@@ -34,6 +57,7 @@ services:
       SRI_BILLING_URL: http://billing:8080
       SRI_TELCO_URL: http://telco:8080
       SRI_NOTIFICATIONS_URL: http://notifications:8080
+      SRI_CHAT_URL: http://chat:8080
       SRI_CHECKOUT_SERVICE_URL: http://payment-mock:8080
       SRI_GATEWAY_SECRET: ${SRI_GATEWAY_SECRET:-phase2-local-gateway-key}
       SRI_ISSUER: ${SRI_ISSUER:-urn:sri-care:accounts}
@@ -43,3 +67,4 @@ services:
       billing: {condition: service_healthy}
       payment-mock: {condition: service_healthy}
       telco: {condition: service_healthy}
+      chat: {condition: service_healthy}

@@ -19,3 +19,4 @@ SQL
 provision_database accounts "$ACCOUNTS_PASSWORD"
 provision_database telco "$TELCO_PASSWORD"
 provision_database provisioning "$PROVISIONING_PASSWORD"
+provision_database chat "$CHAT_PASSWORD"

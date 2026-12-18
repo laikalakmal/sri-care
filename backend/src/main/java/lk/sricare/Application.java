@@ -84,6 +84,19 @@ public class Application {
                 .build();
     }
 
+    @Bean
+    @ConditionalOnProperty(name = "sri.role", havingValue = "chat")
+    SecurityFilterChain chatSecurity(HttpSecurity http,
+            @Value("${sri.jwks-url}") String jwks,
+            @Value("${sri.issuer:urn:sri-care:accounts}") String issuer,
+            @Value("${sri.audience:sri-care-api}") String audience) throws Exception {
+        return customerSecurity(http, jwks, issuer, audience)
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/health", "/internal/agent/reply").permitAll()
+                        .requestMatchers("/api/chat", "/api/chat/**").authenticated()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
     private SecurityFilterChain internalSecurity(HttpSecurity http, String... paths) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

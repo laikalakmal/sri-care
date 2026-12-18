@@ -7,11 +7,14 @@ const sections = [
   { path: "/bills", title: "Billing", detail: "Billing will open here once the shared gateway is connected." },
 ];
 
-const alerts = { path: "/alerts", title: "Alerts" };
+const extras = [
+  { path: "/alerts", title: "Alerts" },
+  { path: "/chat", title: "Chat" },
+];
 
 export default function PortalShell({ path, children, showAlerts = false }) {
   const sectionPath = path.startsWith("/bills/") ? "/bills" : path;
-  const navigation = showAlerts ? [...sections, alerts] : sections;
+  const navigation = showAlerts ? [...sections, ...extras] : sections;
   const section = navigation.find((item) => item.path === sectionPath);
 
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function PortalShell({ path, children, showAlerts = false }) {
       {children ?? <>
         <h1>{section?.title ?? "Sri-Care self-service"}</h1>
         {section ? <p>{section.detail}</p> : <p>{showAlerts
-          ? "Choose Account, Services, Billing, or Alerts."
+          ? "Choose Account, Services, Billing, Alerts, or Chat."
           : "Choose Account, Services, or Billing to view the portal sections."}</p>}
       </>}
     </main>

@@ -18,7 +18,7 @@ class PortalPages {
         this.index = new FileSystemResource(Path.of(portalDirectory, "index.html"));
     }
 
-    @GetMapping(path = {"/", "/account", "/login", "/register", "/password/reset", "/services", "/alerts",
+    @GetMapping(path = {"/", "/account", "/login", "/register", "/password/reset", "/services", "/alerts", "/chat",
             "/bills", "/bills/{billId}"},
             produces = MediaType.TEXT_HTML_VALUE)
     ResponseEntity<Resource> portal() {

@@ -28,6 +28,7 @@ services:
       ACCOUNTS_PASSWORD: ${SRI_ACCOUNTS_DB_PASSWORD:-local-accounts}
       TELCO_PASSWORD: ${SRI_TELCO_DB_PASSWORD:-local-telco}
       PROVISIONING_PASSWORD: ${SRI_PROVISIONING_DB_PASSWORD:-local-provisioning}
+      CHAT_PASSWORD: ${SRI_CHAT_DB_PASSWORD:-local-chat}
     depends_on:
       postgres: {condition: service_healthy}
 
