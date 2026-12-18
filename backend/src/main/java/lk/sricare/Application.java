@@ -48,7 +48,7 @@ public class Application {
             @Value("${sri.audience:sri-care-api}") String audience) throws Exception {
         return customerSecurity(http, jwks, issuer, audience)
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/health", "/internal/payment-callbacks/mock",
-                        "/internal/demo/bill-runs").permitAll().anyRequest().authenticated())
+                        "/internal/demo/bill-runs", "/internal/admin/overdue-check").permitAll().anyRequest().authenticated())
                 .build();
     }
 

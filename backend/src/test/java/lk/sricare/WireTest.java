@@ -61,4 +61,13 @@ class WireTest {
                 Map.of("serviceId", "data-top-up", "status", "TOPPED_UP", "dataMb", "1000"));
         assertEquals("1 GB data top-up applied", NotificationJobs.message(Wire.TELCO_STATUS_KEY, topUp));
     }
+
+    @Test
+    void describesOverdueBillDisconnectionAlerts() {
+        var overdue = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-001",
+                Map.of("serviceId", "mobile-service", "status", "DISCONNECTION_SCHEDULED",
+                        "billId", UUID.randomUUID().toString(), "billingPeriod", "2026-12", "dueDate", "2026-12-20"));
+        assertEquals("Disconnection scheduled due to overdue bill for 2026-12 (due 2026-12-20)",
+                NotificationJobs.message(Wire.TELCO_STATUS_KEY, overdue));
+    }
 }

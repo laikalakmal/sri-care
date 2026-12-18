@@ -45,7 +45,10 @@ final class NotificationJobs {
                     case "ACTIVATED" -> service + " is active";
                     case "DEACTIVATED" -> service + " is inactive";
                     case "SERVICE_ISSUE" -> "Service issue for " + service;
-                    default -> "Disconnection scheduled for " + service;
+                    default -> data.get("billingPeriod") != null && data.get("dueDate") != null
+                            ? "Disconnection scheduled due to overdue bill for " + data.get("billingPeriod")
+                                    + " (due " + data.get("dueDate") + ")"
+                            : "Disconnection scheduled for " + service;
                 };
             }
             default -> throw new IllegalArgumentException("Unknown routing key");

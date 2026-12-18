@@ -3,6 +3,7 @@ package lk.sricare;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -20,20 +21,23 @@ import org.springframework.web.server.ResponseStatusException;
 class BillingEndpoints {
     private final Billing billing;
     private final BillIssuance issuance;
+    private final OverdueBillingMonitor overdue;
     private final ObjectMapper json;
     private final String secret;
     private final boolean demo;
 
-    BillingEndpoints(Billing billing, BillIssuance issuance, ObjectMapper json,
+    BillingEndpoints(Billing billing, BillIssuance issuance, OverdueBillingMonitor overdue, ObjectMapper json,
                      @Value("${sri.shared-secret}") String secret, @Value("${sri.demo:false}") boolean demo) {
         this.billing = billing;
         this.issuance = issuance;
+        this.overdue = overdue;
         this.json = json;
         this.secret = secret;
         this.demo = demo;
     }
 
     record Run(String period, int count) {}
+    record OverdueCheck(String asOf) {}
 
     @GetMapping("/api/bills")
     List<Billing.BillView> bills(@AuthenticationPrincipal Jwt customer) {
@@ -92,5 +96,22 @@ class BillingEndpoints {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Count must be between 1 and 100");
         }
         return Map.of("created", issuance.issue(period, request.count()));
+    }
+
+    @PostMapping("/internal/admin/overdue-check")
+    Map<String, Integer> checkOverdue(@RequestHeader(value = "X-Sri-Secret", required = false) String provided,
+                                      @RequestBody(required = false) OverdueCheck request) {
+        if (!Wire.same(secret, provided)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        LocalDate asOf = LocalDate.now();
+        if (request != null && request.asOf() != null && !request.asOf().isBlank()) {
+            try {
+                asOf = LocalDate.parse(request.asOf());
+            } catch (RuntimeException badDate) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a date such as 2026-12-25");
+            }
+        }
+        return Map.of("notified", overdue.notifyOverdueBills(asOf));
     }
 }
