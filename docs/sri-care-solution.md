@@ -21,7 +21,7 @@ urlcolor: teal
 
 ## 1. Introduction
 
-Sri-Care gives existing Sri Tel subscribers a shared self-service portal. A subscriber can register with a verification code, sign in, recover or change a password, view current and past bills, pay with a simulated credit or debit card, and activate or deactivate international roaming. The Alerts page shows customer-specific results from simulated email, SMS, and push delivery. The prototype uses synthetic subscriber data and local mocks for card checkout and telecom provisioning.
+Sri-Care gives existing Sri Tel subscribers a shared self-service portal. Subscribers can register with a verification code, sign in, recover or change passwords, view bills, and pay with a simulated credit or debit card. In Services, they can manage roaming, personalize a ring-in tone, and apply a 1 GB data top-up. The Alerts page shows customer-specific results from simulated email, SMS, and push delivery. The prototype uses synthetic subscriber data and local mocks for card checkout and telecom provisioning.
 
 ## 2. Architecture
 
@@ -29,7 +29,7 @@ Sri-Care gives existing Sri Tel subscribers a shared self-service portal. A subs
 
 ![Service capabilities and external boundaries. Dotted arrows carry events. The dashed arrow shows the proposed chat route.](figures/conceptual.png){width=100%}
 
-The web portal uses shared service contracts at the gateway. Future iOS and Android clients can use the same business APIs. Accounts verifies identity, Billing owns the financial state, and Telco owns the confirmed roaming state. The card provider and network provisioner sit outside those business capabilities. Notifications receive events asynchronously and expose delivery records through the gateway, so monthly alerts can queue while the portal continues serving customers.
+The web portal uses shared service contracts at the gateway. Future iOS and Android clients can use the same business APIs. Accounts verifies identity, Billing owns the financial state, and Telco owns the confirmed service state. The card provider and network provisioner sit outside those business capabilities. Notifications receive events asynchronously and expose delivery records through the gateway, so monthly alerts can queue while the portal continues serving customers.
 
 \newpage
 
@@ -67,6 +67,8 @@ Spring Cloud Gateway serves the React portal and routes HTTP requests. Accounts,
 
 **Roaming flow.** Telco reserves one pending operation for the customer and service. It calls the provisioning mock outside the database transaction, using the same operation ID after a timeout. The provider persists an operation receipt so a replay can return its original result. Telco updates the confirmed state and adds an event to its outbox in one transaction. Repeating an already confirmed desired state returns the current state without creating an event.
 
+**Data top-up flow.** The subscriber can add a fixed 1 GB pack in Services. Telco reserves one pending top-up per subscriber and reuses the operation ID when the portal retries. The provisioning mock records one allocation for that subscriber and operation ID. Telco adds the pack to the confirmed total and records the confirmation event in the same transaction. Each new confirmed top-up adds another pack to the simulated allowance.
+
 **Notification flow.** Billing and Telco publish to `sri-care.events` using different routing keys. Relays require publisher confirmation and check for unroutable messages. Notifications acknowledges a message after saving its jobs. Each simulated channel gets up to three delivery attempts. Customers can read their recent delivery results in Alerts. The service issue and disconnection scenarios use synthetic events through the same exchange. [RabbitMQ confirmations and acknowledgements](https://www.rabbitmq.com/docs/confirms)
 
 \newpage
@@ -87,7 +89,7 @@ Expose a WSS route through the gateway to a future Chat service. A signed-in cus
 
 ### Assumptions and prototype limits
 
-The integrated demo binds the portal to loopback on port 8081 and uses synthetic accounts, test credentials, and simulated delivery. The roaming workflow demonstrates provisioning for one service. Native mobile apps and customer-care chat are proposed extensions. A shared deployment would require HTTPS, managed credentials and signing keys, and capacity testing. The single-machine Compose setup demonstrates workload isolation and local recovery.
+The integrated demo binds the portal to loopback on port 8081 and uses synthetic accounts, test credentials, and simulated delivery. The provisioning mock handles roaming, ring-in tones, and a fixed data top-up pack. Native mobile apps and customer-care chat are proposed extensions. A shared deployment would require HTTPS, managed credentials and signing keys, and capacity testing. The single-machine Compose setup demonstrates workload isolation and local recovery.
 
 \newpage
 
@@ -104,6 +106,8 @@ On 13 December 2026 the integrated demo was built from a clean clone at commit `
 | Broker recovery and Alerts | A confirmed roaming change remained in the outbox during a RabbitMQ outage and appeared in Alerts after recovery. Synthetic service issue and disconnection events also reached the inbox. |
 
 On 18 December 2026, a separate check through the running gateway and PostgreSQL verified credit and debit approvals on different bills. A declined debit payment left its bill unpaid, and a new attempt paid it. The checkout mock retried its signed callback successfully after Billing restarted. The schema upgrade preserved existing payment records and pending checkout sessions.
+
+The data top-up integration check ran through Gateway, Telco, the provisioning mock, PostgreSQL, and RabbitMQ. Retrying after an outage and replaying the same operation concurrently produced one allocation and one confirmation event. A new operation added another 1 GB, and each confirmed top-up appeared once per configured alert channel.
 
 The [repository README](../README.md) contains the Compose commands and repeatable smoke checks. The [combined screencast plan](combined-screencast.md) assigns both presenters and sequences the demonstration.
 

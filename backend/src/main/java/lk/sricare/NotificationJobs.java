@@ -1,5 +1,6 @@
 package lk.sricare;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,8 +25,15 @@ final class NotificationJobs {
                 String status = data.get("status");
                 String service = data.get("serviceId");
                 if (!"ServiceStatusChanged".equals(event.type()) || service == null || status == null
-                        || !List.of("ACTIVATED", "DEACTIVATED", "SERVICE_ISSUE", "DISCONNECTION_SCHEDULED").contains(status)) {
+                        || !List.of("ACTIVATED", "DEACTIVATED", "SERVICE_ISSUE", "DISCONNECTION_SCHEDULED", "TOPPED_UP")
+                                .contains(status)) {
                     throw new IllegalArgumentException("Invalid telco event");
+                }
+                if ("TOPPED_UP".equals(status)) {
+                    if (!"data-top-up".equals(service)) throw new IllegalArgumentException("Invalid top-up service");
+                    int dataMb = Integer.parseInt(data.get("dataMb"));
+                    if (dataMb <= 0) throw new IllegalArgumentException("Invalid top-up amount");
+                    yield BigDecimal.valueOf(dataMb, 3).stripTrailingZeros().toPlainString() + " GB data top-up applied";
                 }
                 if ("ring-in-tone".equals(service)) {
                     if ("ACTIVATED".equals(status) && data.get("toneName") != null) {

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/internal/subscribers/{customerId}/services/{serviceId}")
+@RequestMapping("/internal/subscribers/{customerId}")
 class ProvisioningEndpoints {
     private static final String KEY_HEADER = "X-Sri-Provisioning-Key";
     private final JdbcClient db;
@@ -28,8 +28,10 @@ class ProvisioningEndpoints {
 
     record Change(UUID operationId, Boolean active, String toneId) {}
     record State(boolean active, String toneId) {}
+    record TopUp(int dataMb) {}
+    record TopUpReceipt(UUID operationId, int dataMb) {}
 
-    @GetMapping
+    @GetMapping("/services/{serviceId}")
     State read(@PathVariable String customerId, @PathVariable String serviceId,
                @RequestHeader(value = KEY_HEADER, required = false) String supplied) {
         authenticate(supplied);
@@ -39,7 +41,7 @@ class ProvisioningEndpoints {
                 .optional().orElse(new State(false, null));
     }
 
-    @PutMapping
+    @PutMapping("/services/{serviceId}")
     Change update(@PathVariable String customerId, @PathVariable String serviceId, @RequestBody Change change,
                   @RequestHeader(value = KEY_HEADER, required = false) String supplied) {
         authenticate(supplied);
@@ -79,6 +81,23 @@ class ProvisioningEndpoints {
                     """).params(customerId, serviceId, change.operationId(), change.active(), change.toneId()).update();
             return change;
         });
+    }
+
+    @PutMapping("/data-top-ups/{operationId}")
+    TopUpReceipt topUp(@PathVariable String customerId, @PathVariable UUID operationId, @RequestBody TopUp request,
+                       @RequestHeader(value = KEY_HEADER, required = false) String supplied) {
+        authenticate(supplied);
+        if (request.dataMb() != 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose the 1 GB pack.");
+        }
+
+        db.sql("""
+                insert into provisioned_data_top_up(customer_id, operation_id, data_mb) values (?, ?, ?)
+                on conflict (customer_id, operation_id) do nothing
+                """).params(customerId, operationId, request.dataMb()).update();
+        int allocated = db.sql("select data_mb from provisioned_data_top_up where customer_id = ? and operation_id = ?")
+                .params(customerId, operationId).query(Integer.class).single();
+        return new TopUpReceipt(operationId, allocated);
     }
 
     private void authenticate(String supplied) {

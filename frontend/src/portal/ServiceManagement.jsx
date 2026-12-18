@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import DataTopUp from "./DataTopUp.jsx";
 import { customerRequest } from "./portalApi.js";
 
 function toneName(service, toneId) {
@@ -116,5 +117,6 @@ export default function ServiceManagement() {
     {error && <p role="alert">{error}</p>}
     {!services && !error && <p role="status">Loading services…</p>}
     {services?.map((service) => <ServiceCard key={service.serviceId} service={service} update={update} />)}
+    <DataTopUp />
   </section>;
 }

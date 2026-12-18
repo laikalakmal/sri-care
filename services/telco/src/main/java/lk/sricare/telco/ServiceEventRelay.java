@@ -37,17 +37,17 @@ class ServiceEventRelay {
         broker.setAutomaticRecoveryEnabled(false);
     }
 
-    record PendingEvent(UUID id, String customerId, String serviceId, boolean active, String toneId,
+    record PendingEvent(UUID id, String customerId, String serviceId, boolean active, String toneId, Integer dataMb,
                         OffsetDateTime occurredAt) {}
 
     @Scheduled(fixedDelay = 2000)
     void publishPending() {
         var events = db.sql("""
-                select event_id, customer_id, service_id, active, tone_id, occurred_at from service_outbox
+                select event_id, customer_id, service_id, active, tone_id, data_mb, occurred_at from service_outbox
                 where published_at is null order by occurred_at, event_id limit 20
                 """).query((row, index) -> new PendingEvent(row.getObject("event_id", UUID.class),
                         row.getString("customer_id"), row.getString("service_id"), row.getBoolean("active"),
-                        row.getString("tone_id"),
+                        row.getString("tone_id"), row.getObject("data_mb", Integer.class),
                         row.getObject("occurred_at", OffsetDateTime.class))).list();
         if (events.isEmpty()) return;
 
@@ -60,6 +60,10 @@ class ServiceEventRelay {
             for (var event : events) {
                 var data = new HashMap<>(Map.of("serviceId", event.serviceId(),
                         "status", event.active() ? "ACTIVATED" : "DEACTIVATED"));
+                if (event.dataMb() != null) {
+                    data.put("status", "TOPPED_UP");
+                    data.put("dataMb", event.dataMb().toString());
+                }
                 if (event.toneId() != null) {
                     String toneName = RingInTone.CATALOGUE.stream().filter(tone -> tone.id().equals(event.toneId()))
                             .map(RingInTone::name).findFirst().orElse(event.toneId());
