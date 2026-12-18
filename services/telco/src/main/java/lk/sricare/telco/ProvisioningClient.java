@@ -41,5 +41,19 @@ class ProvisioningClient {
         }
     }
 
+    boolean topUp(String customerId, UUID operationId, int dataMb) {
+        try {
+            var receipt = rest.put().uri("/internal/subscribers/{customer}/data-top-ups/{operation}",
+                            customerId, operationId)
+                    .header("X-Sri-Provisioning-Key", key).body(new TopUp(dataMb))
+                    .retrieve().body(TopUpReceipt.class);
+            return new TopUpReceipt(operationId, dataMb).equals(receipt);
+        } catch (RestClientException unavailable) {
+            return false;
+        }
+    }
+
     private record Change(UUID operationId, Boolean active, String toneId) {}
+    private record TopUp(int dataMb) {}
+    private record TopUpReceipt(UUID operationId, int dataMb) {}
 }

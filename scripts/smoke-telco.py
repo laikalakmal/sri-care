@@ -8,11 +8,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 from smoke_phase2_helpers import PORTAL, browser, csrf, get, sign_in
 
 ROAMING = "international-roaming"
 RING_IN_TONE = "ring-in-tone"
+DATA_TOP_UPS = "/api/services/data-top-ups"
 ALERTS = "/api/alerts"
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.phase1.yaml", "-f", "compose.phase2.yaml"]
@@ -27,15 +29,12 @@ def state(client, service_id=ROAMING):
                 if item["serviceId"] == service_id)
 
 
-def change(client, active, expected=200, with_csrf=True, *, service_id=ROAMING, tone_id=None):
+def put(client, path, body=None, expected=200, with_csrf=True):
     headers = {"Content-Type": "application/json"}
     if with_csrf:
         headers["X-CSRF-Token"] = csrf(client)
-    body = {"active": active}
-    if tone_id is not None:
-        body["toneId"] = tone_id
-    req = urllib.request.Request(f"{PORTAL}/api/services/{service_id}", method="PUT", headers=headers,
-                                 data=json.dumps(body).encode())
+    req = urllib.request.Request(PORTAL + path, method="PUT", headers=headers,
+                                 data=json.dumps(body).encode() if body is not None else None)
     try:
         with client.open(req, timeout=12) as reply:
             assert reply.status == expected, reply.status
@@ -44,6 +43,13 @@ def change(client, active, expected=200, with_csrf=True, *, service_id=ROAMING, 
         if response.code != expected:
             raise
         return response.read()
+
+
+def change(client, active, expected=200, with_csrf=True, *, service_id=ROAMING, tone_id=None):
+    body = {"active": active}
+    if tone_id is not None:
+        body["toneId"] = tone_id
+    return put(client, f"/api/services/{service_id}", body, expected, with_csrf)
 
 
 def expect_alert(primary, secondary, event_id, message):
@@ -97,6 +103,41 @@ def exercise_ring_in_tone(primary, secondary, exercise_outage):
     expect_alert(primary, secondary, removed["eventId"], "Ring-in tone removed")
 
 
+def exercise_data_top_up(primary, secondary, exercise_outage):
+    before = json.loads(get(primary, DATA_TOP_UPS))
+    other_before = json.loads(get(secondary, DATA_TOP_UPS))
+    assert before["packDataMb"] == 1000
+    assert before["pendingOperationId"] is None, "Finish the pending top-up before running this check."
+    operation_id = str(uuid.uuid4())
+    path = f"{DATA_TOP_UPS}/{operation_id}"
+    put(primary, path, expected=403, with_csrf=False)
+
+    if exercise_outage:
+        compose("stop", "provisioning-mock")
+        try:
+            pending = put(primary, path, expected=202)
+            assert pending["status"] == "PENDING" and pending["eventId"] is None
+            assert pending["summary"]["pendingOperationId"] == operation_id
+            assert pending["summary"]["addedDataMb"] == before["addedDataMb"]
+            assert put(primary, path, expected=202) == pending
+            put(primary, f"{DATA_TOP_UPS}/{uuid.uuid4()}", expected=409)
+        finally:
+            compose("up", "--no-deps", "--no-build", "-d", "--wait", "--wait-timeout", "30", "provisioning-mock")
+
+    applied = put(primary, path)
+    assert applied["status"] == "APPLIED" and applied["operationId"] == operation_id
+    assert applied["summary"]["addedDataMb"] == before["addedDataMb"] + 1000
+    assert put(primary, path) == applied
+    expect_alert(primary, secondary, applied["eventId"], "1 GB data top-up applied")
+
+    another = put(primary, f"{DATA_TOP_UPS}/{uuid.uuid4()}")
+    assert another["status"] == "APPLIED" and another["eventId"] != applied["eventId"]
+    assert another["summary"]["addedDataMb"] == before["addedDataMb"] + 2000
+    assert json.loads(get(primary, DATA_TOP_UPS)) == another["summary"]
+    assert json.loads(get(secondary, DATA_TOP_UPS)) == other_before
+    expect_alert(primary, secondary, another["eventId"], "1 GB data top-up applied")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exercise-outage", action="store_true",
@@ -146,7 +187,8 @@ def main():
         ).strip()
         expect_alert(primary, secondary, fixture, message)
     exercise_ring_in_tone(primary, secondary, args.exercise_outage)
-    print("Roaming, ring-in tones, simulated delivery, and customer isolation passed.")
+    exercise_data_top_up(primary, secondary, args.exercise_outage)
+    print("Roaming, ring-in tones, data top-ups, simulated delivery, and customer isolation passed.")
 
 
 if __name__ == "__main__":

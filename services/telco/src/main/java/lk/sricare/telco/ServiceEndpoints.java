@@ -15,9 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 class ServiceEndpoints {
     static final String ROAMING_ID = "international-roaming";
     private final ServiceProvisioning services;
+    private final DataTopUps dataTopUps;
 
-    ServiceEndpoints(ServiceProvisioning services) {
+    ServiceEndpoints(ServiceProvisioning services, DataTopUps dataTopUps) {
         this.services = services;
+        this.dataTopUps = dataTopUps;
     }
 
     record DesiredState(Boolean active, String toneId) {}
@@ -53,6 +55,18 @@ class ServiceEndpoints {
         var result = services.change(customer.getSubject(), serviceId, configuration);
         var view = view(serviceId, result.state(), result.eventId());
         return ResponseEntity.status(view.operationId() == null ? HttpStatus.OK : HttpStatus.ACCEPTED).body(view);
+    }
+
+    @GetMapping("/api/services/data-top-ups")
+    DataTopUps.Summary dataTopUps(@AuthenticationPrincipal Jwt customer) {
+        return dataTopUps.summary(customer.getSubject());
+    }
+
+    @PutMapping("/api/services/data-top-ups/{operationId}")
+    ResponseEntity<DataTopUps.Result> applyTopUp(@AuthenticationPrincipal Jwt customer, @PathVariable UUID operationId) {
+        var result = dataTopUps.apply(customer.getSubject(), operationId);
+        return ResponseEntity.status("PENDING".equals(result.status()) ? HttpStatus.ACCEPTED : HttpStatus.OK)
+                .body(result);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

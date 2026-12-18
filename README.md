@@ -2,7 +2,7 @@
 
 Sri-Care is a customer self-service portal for a fictional telecom provider. It was built for the CSC 4222 Service Oriented Computing group assignment.
 
-Customers can register, sign in, manage their passwords, view bills, and pay through a hosted mock checkout with test credit and debit cards. Customers can manage international roaming and personalize their ring-in tone through a provisioning mock. A background worker simulates email, SMS, and push alerts for billing and service changes.
+Customers can register, sign in, manage their passwords, view bills, and pay through a hosted mock checkout with test credit and debit cards. Customers can manage roaming, personalize their ring-in tone, and add a 1 GB data pack through a provisioning mock. A background worker simulates email, SMS, and push alerts for billing and service changes.
 
 ## Run locally
 
@@ -26,6 +26,7 @@ The demo uses synthetic accounts, simulated verification messages, and mock paym
 - **Manage your password.** Use **Forgot your password?** from sign-in to recover it with a verification code. To change it while signed in, open **Account**. Both actions sign out existing browser sessions.
 - **Manage roaming.** Open **Services**, then activate or deactivate international roaming. If the provisioning mock is unavailable, the page shows the last confirmed state and a retry action.
 - **Personalize the ring-in tone.** Under **Services**, choose a tone to activate it, choose another to change it, or use **Remove tone** to restore the default. The portal displays the confirmed tone and sends a simulated alert after provisioning confirms each change.
+- **Top up data.** Under **Services**, select **Add 1 GB**. The confirmed total increases by 1 GB, and **Alerts** shows the simulated confirmation. If the provider is down, **Retry top-up** resumes the pending request. Each new confirmed top-up adds a further 1 GB. The pack uses simulated data and carries no charge.
 - **See alerts.** Open **Alerts** and select **Refresh alerts** after activating roaming or generating a bill batch. The tab shows recent simulated Email, SMS, and Push delivery records for the signed-in customer.
 
 ## Stop the demo
@@ -54,7 +55,7 @@ On Windows, use `py -3` in place of `python3`.
 - The billing check needs an unpaid bill for `CUST-001`.
 - The card payment check uses two unpaid bills for `CUST-001`. On a fresh stack, generate one more with `python3 scripts/run-bill-batch.py 2027-01 --count 1`. Use unused demo periods if the seeded bill has already been paid.
 - The account check needs a fresh demo volume because it registers `CUST-003` and changes its password. It restarts Accounts after issuing the recovery code to verify that recovery can continue.
-- The Telco check exercises roaming and ring-in tone changes, customer isolation, and alerts. With the outage flag, it also restarts the provisioning mock and verifies pending request recovery.
+- The Telco check exercises roaming, ring-in tone changes, repeatable data top-ups, customer isolation, and alerts. With the outage flag, it restarts the provisioning mock and verifies that pending requests recover without applying the same top-up twice.
 - The billing alerts check pauses notifications, approves a mock payment while alerts are queued, then resumes delivery. Use an unused demo billing month.
 
 To show the monthly queue backlog during the presentation, use a month that has no existing demo bills.

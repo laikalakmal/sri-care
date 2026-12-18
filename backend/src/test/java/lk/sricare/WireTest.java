@@ -54,4 +54,11 @@ class WireTest {
         assertEquals("Ring-in tone set to Ocean Breeze", NotificationJobs.message(Wire.TELCO_STATUS_KEY, updated));
         assertEquals("Ring-in tone removed", NotificationJobs.message(Wire.TELCO_STATUS_KEY, removed));
     }
+
+    @Test
+    void describesConfirmedDataTopUps() {
+        var topUp = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-001",
+                Map.of("serviceId", "data-top-up", "status", "TOPPED_UP", "dataMb", "1000"));
+        assertEquals("1 GB data top-up applied", NotificationJobs.message(Wire.TELCO_STATUS_KEY, topUp));
+    }
 }
