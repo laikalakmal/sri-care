@@ -21,7 +21,7 @@ urlcolor: teal
 
 ## 1. Introduction
 
-Sri-Care gives existing Sri Tel subscribers a shared self-service portal. A subscriber can register with a verification code, sign in, recover or change a password, view current and past bills, make a simulated card payment, and activate or deactivate international roaming. The Alerts page shows customer-specific results from simulated email, SMS, and push delivery. The prototype uses synthetic subscriber data and local mocks for card checkout and telecom provisioning.
+Sri-Care gives existing Sri Tel subscribers a shared self-service portal. A subscriber can register with a verification code, sign in, recover or change a password, view current and past bills, pay with a simulated credit or debit card, and activate or deactivate international roaming. The Alerts page shows customer-specific results from simulated email, SMS, and push delivery. The prototype uses synthetic subscriber data and local mocks for card checkout and telecom provisioning.
 
 ## 2. Architecture
 
@@ -63,7 +63,7 @@ Spring Cloud Gateway serves the React portal and routes HTTP requests. Accounts,
 | Publish/Subscribe and transactional outbox | Billing and Telco commit state and events locally. Publishing from the outbox lets alerts wait during broker downtime and separates peak delivery traffic from portal requests. |
 | Durable queue and idempotent consumer | Notifications commits jobs before acknowledgement so it can recover work after a restart. A unique event ID and channel key prevents duplicate jobs after redelivery. |
 
-**Account and billing flow.** The gateway resolves the browser session with Accounts and forwards a short-lived customer token. Billing validates the token and scopes bill and payment lookups to its subject. A customer selects a bill and opens hosted mock checkout. Billing records the signed callback receipt and the payment update in one transaction. The return page reads the recorded outcome from Billing. PayHere is the proposed live provider. Its hosted form keeps card entry at the provider, and its callback would require the provider’s verification scheme. The prototype simulates checkout locally. [PayHere Checkout API](https://support.payhere.lk/api-%26-mobile-sdk/checkout-api)
+**Account and billing flow.** The gateway resolves the browser session with Accounts and forwards a short-lived customer token. Billing validates the token and scopes bill and payment lookups to its subject. A customer selects a bill and chooses a preset credit or debit card on the hosted mock checkout. Billing records the signed callback receipt and updates the payment and bill in one transaction. Approval marks the bill paid. A decline leaves it unpaid and allows a new attempt. The return page reads the provider-confirmed outcome and card type from Billing. PayHere is the proposed live provider. Its hosted form keeps card entry at the provider, and its callback would require the provider’s verification scheme. [PayHere Checkout API](https://support.payhere.lk/api-%26-mobile-sdk/checkout-api)
 
 **Roaming flow.** Telco reserves one pending operation for the customer and service. It calls the provisioning mock outside the database transaction, using the same operation ID after a timeout. The provider persists an operation receipt so a replay can return its original result. Telco updates the confirmed state and adds an event to its outbox in one transaction. Repeating an already confirmed desired state returns the current state without creating an event.
 
@@ -102,6 +102,8 @@ On 13 December 2026 the integrated demo was built from a clean clone at commit `
 | Roaming and provisioning outage | The portal showed the last confirmed state while the operation was pending. Retrying after the mock restarted reused the operation ID. Repeating a confirmed state produced no new event. |
 | Billing with an alert backlog | With Notifications stopped, a 50-bill batch queued 50 events. A mock payment completed during the pause. After the worker resumed, the queue drained and PostgreSQL recorded 149 simulated deliveries for the batch. |
 | Broker recovery and Alerts | A confirmed roaming change remained in the outbox during a RabbitMQ outage and appeared in Alerts after recovery. Synthetic service issue and disconnection events also reached the inbox. |
+
+On 18 December 2026, a separate check through the running gateway and PostgreSQL verified credit and debit approvals on different bills. A declined debit payment left its bill unpaid, and a new attempt paid it. The checkout mock retried its signed callback successfully after Billing restarted. The schema upgrade preserved existing payment records and pending checkout sessions.
 
 The [repository README](../README.md) contains the Compose commands and repeatable smoke checks. The [combined screencast plan](combined-screencast.md) assigns both presenters and sequences the demonstration.
 

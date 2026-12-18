@@ -19,9 +19,13 @@ final class Wire {
     record CheckoutRequest(UUID orderId, BigDecimal amount, String currency) {}
     record Checkout(UUID providerPaymentId, String checkoutUrl) {}
     record Callback(UUID eventId, UUID orderId, UUID providerPaymentId, String outcome,
-                    BigDecimal amount, String currency) {}
+                    BigDecimal amount, String currency, String cardType) {}
     record Event(UUID eventId, String type, int version, Instant occurredAt, String customerId,
                  Map<String, String> data) {}
+
+    static boolean validCardType(String cardType) {
+        return "CREDIT".equals(cardType) || "DEBIT".equals(cardType);
+    }
 
     static String signature(String key, long time, byte[] body) {
         try {

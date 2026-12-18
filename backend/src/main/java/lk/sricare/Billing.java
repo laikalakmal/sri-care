@@ -31,16 +31,16 @@ class Billing {
     record BillView(UUID billId, String period, LocalDate issuedOn, LocalDate dueOn,
                     String amount, String currency, String status) {}
     record Payment(UUID id, UUID billId, BigDecimal amount, String currency, String status,
-                   UUID providerId, String checkoutUrl) {
-        PaymentView view() { return new PaymentView(id, billId, status, checkoutUrl); }
+                   UUID providerId, String checkoutUrl, String cardType) {
+        PaymentView view() { return new PaymentView(id, billId, status, checkoutUrl, cardType); }
     }
-    record PaymentView(UUID paymentId, UUID billId, String status, String checkoutUrl) {}
+    record PaymentView(UUID paymentId, UUID billId, String status, String checkoutUrl, String cardType) {}
 
     private static final String BILLS = """
             select id, customer_id, period, issued_on, due_on, amount, currency, status from bill
             """;
     private static final String PAYMENTS = """
-            select id, bill_id, amount, currency, status, provider_id, checkout_url from payment
+            select id, bill_id, amount, currency, status, provider_id, checkout_url, card_type from payment
             """;
 
     List<BillView> bills(String customerId) {
@@ -93,13 +93,14 @@ class Billing {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Callback does not match the order");
             }
             int recorded = db.sql("""
-                    insert into callback_receipt(id,payment_id,outcome) values (?,?,?) on conflict(id) do nothing
-                    """).params(event.eventId(), payment.id(), event.outcome()).update();
+                    insert into callback_receipt(id,payment_id,outcome,card_type)
+                    values (?,?,?,?) on conflict(id) do nothing
+                    """).params(event.eventId(), payment.id(), event.outcome(), event.cardType()).update();
             if (recorded == 0 || !payment.status().equals("PENDING")) {
                 return;
             }
-            db.sql("update payment set status = ?, provider_id = ?, updated_at = now() where id = ?")
-                    .params(event.outcome(), event.providerPaymentId(), payment.id()).update();
+            db.sql("update payment set status = ?, provider_id = ?, card_type = ?, updated_at = now() where id = ?")
+                    .params(event.outcome(), event.providerPaymentId(), event.cardType(), payment.id()).update();
             if (event.outcome().equals("SUCCEEDED")) {
                 db.sql("update bill set status = 'PAID' where id = ?").param(payment.billId()).update();
             }

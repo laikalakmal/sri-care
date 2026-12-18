@@ -20,7 +20,12 @@ import org.springframework.web.util.HtmlUtils;
 @RestController
 @ConditionalOnProperty(name = "sri.role", havingValue = "mock")
 class PaymentMock {
-    record Session(UUID id, UUID orderId, BigDecimal amount, String currency, String outcome, UUID eventId) {}
+    record Session(UUID id, UUID orderId, BigDecimal amount, String currency, String outcome, UUID eventId,
+                   String cardType) {}
+
+    private static final String SESSIONS = """
+            select id,order_id,amount,currency,outcome,event_id,card_type from checkout_session
+            """;
     private final JdbcClient db;
     private final ObjectMapper json;
     private final RestClient billing;
@@ -52,9 +57,8 @@ class PaymentMock {
                 insert into checkout_session(id,order_id,amount,currency) values (?,?,?,?)
                 on conflict (order_id) do nothing
                 """).params(UUID.randomUUID(), order.orderId(), order.amount(), order.currency()).update();
-        Session session = db.sql("""
-                select id,order_id,amount,currency,outcome,event_id from checkout_session where order_id = ?
-                """).param(order.orderId()).query(Session.class).single();
+        Session session = db.sql(SESSIONS + " where order_id = ?")
+                .param(order.orderId()).query(Session.class).single();
         if (session.amount().compareTo(order.amount()) != 0 || !session.currency().equals(order.currency())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
@@ -65,10 +69,18 @@ class PaymentMock {
     ResponseEntity<String> page(@PathVariable UUID id) {
         Session session = find(id);
         String actions = session.outcome() == null ? """
+                <p>Use a preset test card to simulate a payment.</p>
                 <form method="post">
-                <button name="outcome" value="SUCCEEDED">Approve payment</button>
-                <button name="outcome" value="FAILED">Decline</button>
-                <button name="outcome" value="CANCELLED">Cancel</button>
+                <fieldset>
+                <legend>Payment method</legend>
+                <label><input type="radio" name="cardType" value="CREDIT" required> Test credit card</label>
+                <label><input type="radio" name="cardType" value="DEBIT"> Test debit card</label>
+                </fieldset>
+                <div class="actions">
+                <button type="submit" name="outcome" value="SUCCEEDED">Approve payment</button>
+                <button type="submit" name="outcome" value="FAILED">Decline</button>
+                <button type="submit" name="outcome" value="CANCELLED" formnovalidate>Cancel</button>
+                </div>
                 </form>
                 """ : "<p>Outcome recorded. <a href=\"" + HtmlUtils.htmlEscape(returnUrl(session)) + "\">Return to Sri-Care</a></p>";
         // A same-origin form submission needs its Origin for the checkout check below.
@@ -77,14 +89,21 @@ class PaymentMock {
                 .cacheControl(CacheControl.noStore()).body("""
                 <!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
                 <title>Sri-Care demo checkout</title>
-                <style>body{font:17px system-ui;max-width:40rem;margin:12vh auto;padding:1rem;color:#162c27}
-                button{padding:.75rem;margin:.3rem;border:1px solid #236851;background:#e9f5ef;border-radius:.4rem}</style>
-                <main><h1>Demo checkout</h1><p>Total %s %s</p>%s</main></html>
+                <style>
+                body{font:17px system-ui;max-width:40rem;margin:8vh auto;padding:1rem;color:#162c27}
+                fieldset{border:1px solid #aac6bc;border-radius:.4rem;padding:1rem;margin:1.25rem 0}
+                label{display:block;padding:.4rem 0;cursor:pointer}
+                .actions{display:flex;flex-wrap:wrap;gap:.5rem}
+                button{font:inherit;padding:.7rem;border:1px solid #236851;background:#e9f5ef;border-radius:.4rem}
+                button[value=SUCCEEDED]{background:#103d34;color:white}
+                </style>
+                <main><h1>Demo checkout</h1><p>Total <strong>%s %s</strong></p>%s</main></html>
                 """.formatted(session.currency(), session.amount().toPlainString(), actions));
     }
 
     @PostMapping("/checkout/{id}")
     ResponseEntity<Void> finish(@PathVariable UUID id, @RequestParam String outcome,
+                                @RequestParam(required = false) String cardType,
                                 @RequestHeader(value = "Origin", required = false) String origin) {
         if (origin != null && !publicUrl.equals(origin)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -92,23 +111,29 @@ class PaymentMock {
         if (!List.of("SUCCEEDED", "FAILED", "CANCELLED").contains(outcome)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+        if (cardType != null && !Wire.validCardType(cardType)) {
+            return ResponseEntity.badRequest().build();
+        }
         Session session = find(id);
-        db.sql("update checkout_session set outcome = ?, event_id = ? where id = ? and outcome is null")
-                .params(outcome, UUID.randomUUID(), id).update();
+        // Older checkout forms can submit without a card type. A cancellation has no card payment.
+        String usedCard = "CANCELLED".equals(outcome) ? null : cardType;
+        db.sql("""
+                update checkout_session set outcome = ?, event_id = ?, card_type = ?
+                where id = ? and outcome is null
+                """).params(outcome, UUID.randomUUID(), usedCard, id).update();
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(returnUrl(session))).build();
     }
 
     @Scheduled(fixedDelay = 1500)
     void deliverCallbacks() {
-        List<Session> sessions = db.sql("""
-                select id,order_id,amount,currency,outcome,event_id from checkout_session
+        List<Session> sessions = db.sql(SESSIONS + """
                 where outcome is not null and not delivered and next_attempt <= now()
                 order by next_attempt, id limit 10
                 """).query(Session.class).list();
         for (Session session : sessions) {
             try {
                 byte[] data = json.writeValueAsBytes(new Wire.Callback(session.eventId(), session.orderId(),
-                        session.id(), session.outcome(), session.amount(), session.currency()));
+                        session.id(), session.outcome(), session.amount(), session.currency(), session.cardType()));
                 long time = Instant.now().getEpochSecond();
                 billing.post().uri("/internal/payment-callbacks/mock").contentType(MediaType.APPLICATION_JSON)
                         .header("X-Sri-Timestamp", Long.toString(time))
@@ -130,7 +155,7 @@ class PaymentMock {
     }
 
     private Session find(UUID id) {
-        return db.sql("select id,order_id,amount,currency,outcome,event_id from checkout_session where id = ?")
+        return db.sql(SESSIONS + " where id = ?")
                 .param(id).query(Session.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 }

@@ -2,7 +2,7 @@
 
 Sri-Care is a customer self-service portal for a fictional telecom provider. It was built for the CSC 4222 Service Oriented Computing group assignment.
 
-Customers can register, sign in, manage their passwords, view bills, and pay through a mock checkout. Customers can manage international roaming and personalize their ring-in tone through a provisioning mock. A background worker simulates email, SMS, and push alerts for billing and service changes.
+Customers can register, sign in, manage their passwords, view bills, and pay through a hosted mock checkout with test credit and debit cards. Customers can manage international roaming and personalize their ring-in tone through a provisioning mock. A background worker simulates email, SMS, and push alerts for billing and service changes.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ The demo uses synthetic accounts, simulated verification messages, and mock paym
 
 ## Try the demo
 
-- **View and pay a bill.** Open **Billing**, select an unpaid bill, and choose **Pay bill**. Approve, decline, or cancel in the mock checkout. The portal displays the confirmed result.
+- **View and pay a bill.** Open **Billing**, select an unpaid bill, and choose **Pay bill**. Pick **Test credit card** or **Test debit card** at the hosted mock checkout. Approve to see the bill marked **Paid** with the confirmed method. Decline to see the bill stay **Unpaid**, then return to the bill to try again.
 - **Register a new account.** From sign-in, choose **Create an account** and enter `+94000000003`. Send a code, open the **demo SMS inbox** on the same page, and use the code to set a password. Sign in as `CUST-003`. This subscriber is unregistered on a fresh database.
 - **Manage your password.** Use **Forgot your password?** from sign-in to recover it with a verification code. To change it while signed in, open **Account**. Both actions sign out existing browser sessions.
 - **Manage roaming.** Open **Services**, then activate or deactivate international roaming. If the provisioning mock is unavailable, the page shows the last confirmed state and a retry action.
@@ -43,6 +43,7 @@ docker compose -f compose.yaml -f compose.phase1.yaml -f compose.phase2.yaml dow
 
 ```sh
 python3 scripts/smoke-phase2.py
+python3 scripts/smoke-card-payments.py
 python3 scripts/smoke-phase3.py --exercise-restart
 python3 scripts/smoke-telco.py --exercise-outage
 python3 scripts/smoke-billing-alerts.py 2027-05
@@ -51,6 +52,7 @@ python3 scripts/smoke-billing-alerts.py 2027-05
 On Windows, use `py -3` in place of `python3`.
 
 - The billing check needs an unpaid bill for `CUST-001`.
+- The card payment check uses two unpaid bills for `CUST-001`. On a fresh stack, generate one more with `python3 scripts/run-bill-batch.py 2027-01 --count 1`. Use unused demo periods if the seeded bill has already been paid.
 - The account check needs a fresh demo volume because it registers `CUST-003` and changes its password. It restarts Accounts after issuing the recovery code to verify that recovery can continue.
 - The Telco check exercises roaming and ring-in tone changes, customer isolation, and alerts. With the outage flag, it also restarts the provisioning mock and verifies pending request recovery.
 - The billing alerts check pauses notifications, approves a mock payment while alerts are queued, then resumes delivery. Use an unused demo billing month.
