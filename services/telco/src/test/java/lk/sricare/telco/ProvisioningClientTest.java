@@ -39,8 +39,8 @@ class ProvisioningClientTest {
         provider.start();
         try {
             var client = new ProvisioningClient("http://127.0.0.1:" + provider.getAddress().getPort(), "test-key");
-            assertFalse(client.apply("CUST-001", RoamingService.ID, id, true));
-            assertTrue(client.apply("CUST-001", RoamingService.ID, id, true));
+            assertFalse(client.apply("CUST-001", ServiceEndpoints.ROAMING_ID, id, true, null));
+            assertTrue(client.apply("CUST-001", ServiceEndpoints.ROAMING_ID, id, true, null));
             var received = new ArrayList<>(requests);
             assertEquals(2, received.size());
             assertEquals(received.get(0), received.get(1));
@@ -66,7 +66,30 @@ class ProvisioningClientTest {
         provider.start();
         try {
             var client = new ProvisioningClient("http://127.0.0.1:" + provider.getAddress().getPort(), "test-key");
-            assertFalse(client.apply("CUST-001", RoamingService.ID, UUID.randomUUID(), true));
+            assertFalse(client.apply("CUST-001", ServiceEndpoints.ROAMING_ID, UUID.randomUUID(), true, null));
+        } finally {
+            provider.stop(0);
+        }
+    }
+
+    @Test
+    void requiresTheProviderToConfirmTheRequestedTone() throws IOException {
+        UUID operationId = UUID.randomUUID();
+        var provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/internal/subscribers/CUST-001/services/ring-in-tone", exchange -> {
+            try (exchange) {
+                byte[] response = ("{\"operationId\":\"" + operationId
+                        + "\",\"active\":true,\"toneId\":\"morning-bells\"}").getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+            }
+        });
+        provider.start();
+        try {
+            var client = new ProvisioningClient("http://127.0.0.1:" + provider.getAddress().getPort(), "test-key");
+            assertFalse(client.apply("CUST-001", RingInTone.SERVICE_ID, operationId, true, "ocean-breeze"));
+            assertTrue(client.apply("CUST-001", RingInTone.SERVICE_ID, operationId, true, "morning-bells"));
         } finally {
             provider.stop(0);
         }

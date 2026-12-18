@@ -59,6 +59,19 @@
   opacity: 0.65;
 }
 
+.ring-in-tone-controls,
+.ring-in-tone-controls form {
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
+}
+
+.ring-in-tone-controls select {
+  max-width: 100%;
+  padding: 0.55rem;
+  font: inherit;
+}
+
 .portal-alerts button {
   font: inherit;
   padding: 0.65rem 0.8rem;

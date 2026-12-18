@@ -11,7 +11,8 @@ import urllib.request
 
 from smoke_phase2_helpers import PORTAL, browser, csrf, get, sign_in
 
-SERVICE = "/api/services/international-roaming"
+ROAMING = "international-roaming"
+RING_IN_TONE = "ring-in-tone"
 ALERTS = "/api/alerts"
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.phase1.yaml", "-f", "compose.phase2.yaml"]
@@ -21,17 +22,20 @@ def compose(*parameters, timeout=45):
     return subprocess.check_output([*COMPOSE, *parameters], text=True, cwd=ROOT, timeout=timeout).strip()
 
 
-def state(client):
+def state(client, service_id=ROAMING):
     return next(item for item in json.loads(get(client, "/api/services"))
-                if item["serviceId"] == "international-roaming")
+                if item["serviceId"] == service_id)
 
 
-def change(client, active, expected=200, with_csrf=True):
+def change(client, active, expected=200, with_csrf=True, *, service_id=ROAMING, tone_id=None):
     headers = {"Content-Type": "application/json"}
     if with_csrf:
         headers["X-CSRF-Token"] = csrf(client)
-    req = urllib.request.Request(PORTAL + SERVICE, method="PUT", headers=headers,
-                                 data=json.dumps({"active": active}).encode())
+    body = {"active": active}
+    if tone_id is not None:
+        body["toneId"] = tone_id
+    req = urllib.request.Request(f"{PORTAL}/api/services/{service_id}", method="PUT", headers=headers,
+                                 data=json.dumps(body).encode())
     try:
         with client.open(req, timeout=12) as reply:
             assert reply.status == expected, reply.status
@@ -55,6 +59,42 @@ def expect_alert(primary, secondary, event_id, message):
             return
         time.sleep(1)
     raise AssertionError(f"Expected all three channel deliveries for {event_id}, got {deliveries!r}")
+
+
+def exercise_ring_in_tone(primary, secondary, exercise_outage):
+    other_before = state(secondary, RING_IN_TONE)
+    first, second, *_ = state(primary, RING_IN_TONE)["tones"]
+    change(primary, False, service_id=RING_IN_TONE)
+    change(primary, True, expected=400, service_id=RING_IN_TONE, tone_id="unknown")
+    change(primary, True, expected=403, with_csrf=False, service_id=RING_IN_TONE, tone_id=first["id"])
+    activated = change(primary, True, service_id=RING_IN_TONE, tone_id=first["id"])
+    assert activated["active"] and activated["toneId"] == first["id"]
+    expect_alert(primary, secondary, activated["eventId"], f"Ring-in tone set to {first['name']}")
+
+    if exercise_outage:
+        compose("stop", "provisioning-mock")
+        try:
+            pending = change(primary, True, expected=202, service_id=RING_IN_TONE, tone_id=second["id"])
+            assert pending["status"] == "PENDING" and pending["toneId"] == first["id"]
+            assert pending["requestedToneId"] == second["id"]
+            assert state(primary, RING_IN_TONE)["operationId"] == pending["operationId"]
+            again = change(primary, True, expected=202, service_id=RING_IN_TONE, tone_id=second["id"])
+            assert again["operationId"] == pending["operationId"]
+            change(primary, True, expected=409, service_id=RING_IN_TONE, tone_id=first["id"])
+        finally:
+            compose("up", "--no-deps", "--no-build", "-d", "--wait", "--wait-timeout", "30", "provisioning-mock")
+
+    updated = change(primary, True, service_id=RING_IN_TONE, tone_id=second["id"])
+    assert updated["status"] == "ACTIVE" and state(primary, RING_IN_TONE)["toneId"] == second["id"]
+    if exercise_outage:
+        assert updated["eventId"] == pending["operationId"]
+    expect_alert(primary, secondary, updated["eventId"], f"Ring-in tone set to {second['name']}")
+    assert change(primary, True, service_id=RING_IN_TONE, tone_id=second["id"])["eventId"] is None
+    assert state(secondary, RING_IN_TONE) == other_before
+
+    removed = change(primary, False, service_id=RING_IN_TONE)
+    assert removed["status"] == "INACTIVE" and state(primary, RING_IN_TONE)["toneId"] is None
+    expect_alert(primary, secondary, removed["eventId"], "Ring-in tone removed")
 
 
 def main():
@@ -105,7 +145,8 @@ def main():
             cwd=ROOT, text=True, timeout=15,
         ).strip()
         expect_alert(primary, secondary, fixture, message)
-    print("Provisioning, simulated delivery, and customer isolation in the Alerts API passed.")
+    exercise_ring_in_tone(primary, secondary, args.exercise_outage)
+    print("Roaming, ring-in tones, simulated delivery, and customer isolation passed.")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 package lk.sricare.telco;
 
 import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
 
 import io.netty.channel.ChannelOption;
@@ -28,16 +29,17 @@ class ProvisioningClient {
         this.key = key;
     }
 
-    boolean apply(String customerId, String serviceId, UUID operationId, boolean active) {
+    boolean apply(String customerId, String serviceId, UUID operationId, boolean active, String toneId) {
         try {
             var confirmed = rest.put().uri("/internal/subscribers/{customer}/services/{service}", customerId, serviceId)
                     .header("X-Sri-Provisioning-Key", key)
-                    .body(new Change(operationId, active)).retrieve().body(Change.class);
-            return confirmed != null && operationId.equals(confirmed.operationId()) && active == confirmed.active();
+                    .body(new Change(operationId, active, toneId)).retrieve().body(Change.class);
+            return confirmed != null && operationId.equals(confirmed.operationId())
+                    && Boolean.valueOf(active).equals(confirmed.active()) && Objects.equals(toneId, confirmed.toneId());
         } catch (RestClientException unavailable) {
             return false;
         }
     }
 
-    private record Change(UUID operationId, boolean active) {}
+    private record Change(UUID operationId, Boolean active, String toneId) {}
 }
