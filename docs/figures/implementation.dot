@@ -7,14 +7,16 @@ digraph SriCare {
   account [label="Accounts\nSessions and demo SMS"]
   billing [label="Billing\nTransactional outbox"]
   telco [label="Telco\nTransactional outbox"]
+  chat [label="Chat\nConversation log"]
   pay [label="Card checkout\nmock", fillcolor="#F5F4E9", color="#887954"]
   provision [label="Provisioning\nREST mock", fillcolor="#F5F4E9", color="#887954"]
   rabbit [label="RabbitMQ\nsri-care.events", fillcolor="#CDE9DD"]
   worker [label="Notifications\nAlerts API and worker"]
-  db [label="PostgreSQL · Six service-owned databases\nAccounts, Billing, Telco, Notifications, checkout, and provisioning", shape=box, fillcolor="#F3F4F4", color="#7A8985", fontsize=12]
+  db [label="PostgreSQL · Seven service-owned databases\nAccounts, Billing, Telco, Notifications, Chat, checkout, and provisioning", shape=box, fillcolor="#F3F4F4", color="#7A8985", fontsize=12]
   react -> gateway [label="Browser session"]
-  {rank=same; account; pay; billing; telco; worker}
-  account -> pay -> billing -> telco -> worker [style=invis, weight=40]
+  {rank=same; chat; account; pay; billing; telco; worker}
+  chat -> account -> pay -> billing -> telco -> worker [style=invis, weight=40]
+  gateway -> chat
   gateway -> account [label="Session check"]
   gateway -> billing
   gateway -> telco
@@ -24,7 +26,7 @@ digraph SriCare {
   {rank=same; rabbit; provision}
   rabbit -> provision [style=invis, weight=30]
   telco -> provision [label="REST", minlen=2]
-  billing -> rabbit [label="Bill events", style=dotted]
+  billing -> rabbit [label="Bill & overdue events", style=dotted]
   telco -> rabbit [label="Service events", style=dotted]
   rabbit -> worker:s [label="Notification queue", style=dotted, constraint=false]
   rabbit -> db [style=invis]

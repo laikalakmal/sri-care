@@ -7,20 +7,19 @@ digraph SriCare {
   account [label="Accounts\nSubscriber access"]
   billing [label="Billing\nBills and payments"]
   telco [label="Telco\nConfirmed service state"]
+  chat [label="Chat\nCustomer-care support"]
   alerts [label="Notifications\nDelivery records"]
   payment [label="Hosted card checkout", fillcolor="#F5F4E9", color="#887954"]
   vendor [label="Network provisioning", fillcolor="#F5F4E9", color="#887954"]
-  chat [label="Proposed\ncustomer-care chat", fillcolor="#F3F4F4", color="#6F7D7C"]
   clients -> gateway [label="Shared API"]
   {rank=same; chat; account; billing; telco}
   chat -> account -> billing -> telco [style=invis, weight=30]
-  gateway -> {account billing telco}
-  gateway -> chat [style=dashed]
+  gateway -> {chat account billing telco}
   gateway -> alerts [label="Read alerts"]
   {rank=same; payment; alerts; vendor}
   payment -> alerts -> vendor [style=invis, weight=30]
   billing -> payment
   telco -> vendor
-  billing -> alerts [label="Bill events", style=dotted]
+  billing -> alerts [label="Bill & overdue events", style=dotted]
   telco -> alerts [label="Service events", style=dotted]
 }
