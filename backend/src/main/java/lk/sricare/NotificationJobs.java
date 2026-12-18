@@ -22,15 +22,22 @@ final class NotificationJobs {
             }
             case Wire.TELCO_STATUS_KEY -> {
                 String status = data.get("status");
-                if (!"ServiceStatusChanged".equals(event.type()) || data.get("serviceId") == null || status == null
+                String service = data.get("serviceId");
+                if (!"ServiceStatusChanged".equals(event.type()) || service == null || status == null
                         || !List.of("ACTIVATED", "DEACTIVATED", "SERVICE_ISSUE", "DISCONNECTION_SCHEDULED").contains(status)) {
                     throw new IllegalArgumentException("Invalid telco event");
                 }
+                if ("ring-in-tone".equals(service)) {
+                    if ("ACTIVATED".equals(status) && data.get("toneName") != null) {
+                        yield "Ring-in tone set to " + data.get("toneName");
+                    }
+                    if ("DEACTIVATED".equals(status)) yield "Ring-in tone removed";
+                }
                 yield switch (status) {
-                    case "ACTIVATED" -> data.get("serviceId") + " is active";
-                    case "DEACTIVATED" -> data.get("serviceId") + " is inactive";
-                    case "SERVICE_ISSUE" -> "Service issue for " + data.get("serviceId");
-                    default -> "Disconnection scheduled for " + data.get("serviceId");
+                    case "ACTIVATED" -> service + " is active";
+                    case "DEACTIVATED" -> service + " is inactive";
+                    case "SERVICE_ISSUE" -> "Service issue for " + service;
+                    default -> "Disconnection scheduled for " + service;
                 };
             }
             default -> throw new IllegalArgumentException("Unknown routing key");

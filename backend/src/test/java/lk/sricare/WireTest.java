@@ -43,4 +43,15 @@ class WireTest {
                 Map.of("billId", "id", "billingPeriod", "2027-01", "dueDate", "2027-01-20"));
         assertThrows(IllegalArgumentException.class, () -> NotificationJobs.message(Wire.BILL_ISSUED_KEY, mismatch));
     }
+
+    @Test
+    void describesRingInToneUpdatesAndRemoval() {
+        var updated = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-001",
+                Map.of("serviceId", "ring-in-tone", "status", "ACTIVATED", "toneName", "Ocean Breeze"));
+        var removed = new Wire.Event(UUID.randomUUID(), "ServiceStatusChanged", 1, Instant.now(), "CUST-001",
+                Map.of("serviceId", "ring-in-tone", "status", "DEACTIVATED"));
+
+        assertEquals("Ring-in tone set to Ocean Breeze", NotificationJobs.message(Wire.TELCO_STATUS_KEY, updated));
+        assertEquals("Ring-in tone removed", NotificationJobs.message(Wire.TELCO_STATUS_KEY, removed));
+    }
 }

@@ -26,15 +26,17 @@ class ProvisioningEndpoints {
         this.key = key.getBytes(StandardCharsets.UTF_8);
     }
 
-    record Change(UUID operationId, Boolean active) {}
-    record State(boolean active) {}
+    record Change(UUID operationId, Boolean active, String toneId) {}
+    record State(boolean active, String toneId) {}
 
     @GetMapping
     State read(@PathVariable String customerId, @PathVariable String serviceId,
                @RequestHeader(value = KEY_HEADER, required = false) String supplied) {
         authenticate(supplied);
-        return new State(db.sql("select active from provisioned_service where customer_id=? and service_id=?")
-                .params(customerId, serviceId).query(Boolean.class).optional().orElse(false));
+        return db.sql("select active, tone_id from provisioned_service where customer_id=? and service_id=?")
+                .params(customerId, serviceId)
+                .query((row, index) -> new State(row.getBoolean("active"), row.getString("tone_id")))
+                .optional().orElse(new State(false, null));
     }
 
     @PutMapping
@@ -43,6 +45,10 @@ class ProvisioningEndpoints {
         authenticate(supplied);
         if (change.operationId() == null || change.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide an operation ID and the desired state.");
+        }
+        boolean requiresTone = "ring-in-tone".equals(serviceId) && change.active();
+        if (requiresTone != (change.toneId() != null) || (requiresTone && change.toneId().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tone for the desired state.");
         }
 
         return tx.execute(status -> {
@@ -53,19 +59,24 @@ class ProvisioningEndpoints {
             db.sql("select active from provisioned_service where customer_id=? and service_id=? for update")
                     .params(customerId, serviceId).query(Boolean.class).single();
             var receipt = db.sql("""
-                    select active from provisioning_receipt where customer_id=? and service_id=? and operation_id=?
-                    """).params(customerId, serviceId, change.operationId()).query(Boolean.class).optional();
+                    select active, tone_id from provisioning_receipt
+                    where customer_id=? and service_id=? and operation_id=?
+                    """).params(customerId, serviceId, change.operationId())
+                    .query((row, index) -> new Change(change.operationId(), row.getBoolean("active"),
+                            row.getString("tone_id"))).optional();
             if (receipt.isPresent()) {
-                if (!receipt.get().equals(change.active())) {
+                if (!receipt.get().equals(change)) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Operation ID is already in use.");
                 }
-                return new Change(change.operationId(), receipt.get());
+                return receipt.get();
             }
 
-            db.sql("update provisioned_service set active=? where customer_id=? and service_id=?")
-                    .params(change.active(), customerId, serviceId).update();
-            db.sql("insert into provisioning_receipt(customer_id,service_id,operation_id,active) values (?,?,?,?)")
-                    .params(customerId, serviceId, change.operationId(), change.active()).update();
+            db.sql("update provisioned_service set active=?, tone_id=? where customer_id=? and service_id=?")
+                    .params(change.active(), change.toneId(), customerId, serviceId).update();
+            db.sql("""
+                    insert into provisioning_receipt(customer_id,service_id,operation_id,active,tone_id)
+                    values (?,?,?,?,?)
+                    """).params(customerId, serviceId, change.operationId(), change.active(), change.toneId()).update();
             return change;
         });
     }

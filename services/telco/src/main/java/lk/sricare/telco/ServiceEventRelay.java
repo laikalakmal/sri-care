@@ -1,6 +1,7 @@
 package lk.sricare.telco;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -36,15 +37,17 @@ class ServiceEventRelay {
         broker.setAutomaticRecoveryEnabled(false);
     }
 
-    record PendingEvent(UUID id, String customerId, String serviceId, boolean active, OffsetDateTime occurredAt) {}
+    record PendingEvent(UUID id, String customerId, String serviceId, boolean active, String toneId,
+                        OffsetDateTime occurredAt) {}
 
     @Scheduled(fixedDelay = 2000)
     void publishPending() {
         var events = db.sql("""
-                select event_id, customer_id, service_id, active, occurred_at from service_outbox
+                select event_id, customer_id, service_id, active, tone_id, occurred_at from service_outbox
                 where published_at is null order by occurred_at, event_id limit 20
                 """).query((row, index) -> new PendingEvent(row.getObject("event_id", UUID.class),
                         row.getString("customer_id"), row.getString("service_id"), row.getBoolean("active"),
+                        row.getString("tone_id"),
                         row.getObject("occurred_at", OffsetDateTime.class))).list();
         if (events.isEmpty()) return;
 
@@ -55,11 +58,17 @@ class ServiceEventRelay {
             channel.addReturnListener(message -> returned.set(true));
 
             for (var event : events) {
+                var data = new HashMap<>(Map.of("serviceId", event.serviceId(),
+                        "status", event.active() ? "ACTIVATED" : "DEACTIVATED"));
+                if (event.toneId() != null) {
+                    String toneName = RingInTone.CATALOGUE.stream().filter(tone -> tone.id().equals(event.toneId()))
+                            .map(RingInTone::name).findFirst().orElse(event.toneId());
+                    data.put("toneName", toneName);
+                }
                 var payload = Map.of(
                         "eventId", event.id().toString(), "type", "ServiceStatusChanged", "version", 1,
                         "occurredAt", event.occurredAt().toInstant().toString(), "customerId", event.customerId(),
-                        "data", Map.of("serviceId", event.serviceId(),
-                                "status", event.active() ? "ACTIVATED" : "DEACTIVATED"));
+                        "data", data);
                 var properties = new AMQP.BasicProperties.Builder().deliveryMode(2)
                         .contentType("application/json").messageId(event.id().toString()).build();
                 returned.set(false);
